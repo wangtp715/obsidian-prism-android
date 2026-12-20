@@ -1,0 +1,1451 @@
+/* ==========================================================================
+ * Obsidian Prism Mobile v1.1.0-android
+ * Adapted from RMvdesi/obsidian-prism (GPL-3.0) for Yhoanes/antigravity-android
+ * Zero-dependency mobile runtime: Themes, OLED Black, Android Bar Sync,
+ * Bottom-Sheet Prism Dock, IndexedDB Wallpaper, Thought Translator,
+ * Stream Ink Fade, Pixel Companion & Quick Slash Bar.
+ * ========================================================================== */
+(function () {
+  'use strict';
+  if (window.__AG_PRISM_MOBILE_LOADED__) return;
+  window.__AG_PRISM_MOBILE_LOADED__ = true;
+
+  var STORAGE_KEY = 'ag_prism_mobile_cfg_v1';
+  var TR_CACHE_KEY = 'ag_prism_mobile_tr_cache_v1';
+  var FAB_POS_KEY = 'ag_prism_mobile_fab_pos_v1';
+  var IDB_NAME = 'agPrismMobileDB';
+  var IDB_STORE = 'kv';
+  var VERSION = 'v1.1-android';
+
+  var DEFAULT_CFG = {
+    themePreset: 'obsidian',   // obsidian | warm | oled | crystal | alabaster | host
+    followSystem: false,
+    darkFallback: 'obsidian',  // obsidian | warm | oled
+    lightFallback: 'crystal',  // crystal | alabaster
+    accent: 'cobalt',          // follow | cobalt | iris | amber | emerald | mono
+    corners: 'balanced',       // sharp | balanced | soft
+    fontScale: 100,            // 90..125
+    cjkTypo: true,
+    compactMode: false,
+    perfMode: 'battery',       // battery (no blur, 120Hz) | quality (with blur)
+    ambient: '0.7',            // 0 | 0.35 | 0.7 | 1
+    haptics: true,
+    streamFade: true,
+    pixelCat: false,
+    slashBar: false,
+    wpMode: 'off',             // off | nebula | aurora | sunset | crystal | custom
+    wpOpacity: 34,             // 10..85
+    wpBlur: 0,                 // 0..16
+    wpScrim: 45,               // 10..85
+    trMode: 'off',             // off | bilingual | immersive
+    trBaseUrl: 'https://api.openai.com/v1',
+    trApiKey: '',
+    trModel: 'gpt-4o-mini',
+    trTargetLang: 'zh-CN',
+    updateRepo: '__PRISM_DEFAULT_UPDATE_REPO__',
+    uiLang: 'auto'             // auto | zh-CN | en
+  };
+
+  var I18N = {
+    'zh-CN': {
+      title: '黑曜棱镜',
+      tabAppearance: '外观',
+      tabWallpaper: '壁纸',
+      tabAI: 'AI 翻译',
+      tabTools: '工具',
+      secTheme: '主题色板',
+      secAccent: '强调色',
+      secLayout: '排版与性能',
+      followSys: '跟随系统深浅色',
+      followSysSub: '自动在暗色与浅色预设间切换',
+      corners: '圆角风格',
+      cornerSharp: '锐利',
+      cornerBalanced: '均衡',
+      cornerSoft: '圆润',
+      fontScale: '全局字号缩放',
+      cjkTypo: '中文排版优化',
+      cjkTypoSub: '优化中文行高与字距，提升长文阅读体验',
+      compactMode: '紧凑阅读模式',
+      compactModeSub: '收紧回复行距与代码字号，适合窄屏手机',
+      perfMode: '120Hz 省电模式（关闭毛玻璃）',
+      perfModeSub: '关闭重度 backdrop-filter，防止手机发热掉帧',
+      haptics: '触感微震反馈',
+      hapticsSub: '切换主题与按钮时触发轻震动',
+      secWp: '壁纸来源',
+      wpOff: '关闭',
+      wpNebula: '黑曜星云',
+      wpAurora: '极光幻境',
+      wpSunset: '暖日暮光',
+      wpCrystal: '晶蓝薄雾',
+      wpCustom: '相册图片',
+      pickImage: '从手机相册选择图片',
+      clearImage: '清除自定义图片',
+      wpOpacity: '壁纸不透明度',
+      wpBlur: '壁纸模糊度',
+      wpScrim: '对话遮罩浓度',
+      secTr: '思考过程翻译（免后台直连）',
+      trOff: '关闭',
+      trBilingual: '双语对照',
+      trImmersive: '沉浸替换',
+      trUrl: 'OpenAI 兼容接口地址 (Base URL)',
+      trKey: 'API Key（仅存本机）',
+      trModel: '模型名称',
+      trLang: '目标语言',
+      trTest: '测试连通性',
+      trClearCache: '清空翻译缓存',
+      secExtras: '移动端增强功能',
+      streamFade: '流式输出墨水淡入',
+      streamFadeSub: 'AI 回复逐段柔和浮现',
+      pixelCat: '像素小猫宠物',
+      pixelCatSub: '输入框上方迷你像素猫（点 5 下解锁彩蛋）',
+      slashBar: '快捷指令浮条',
+      slashBarSub: '一键输入 /compact、/plan、/btw 与顶底跳转',
+      secSystem: '配置与系统',
+      secUpdate: '客户端一键升级（云端直更）',
+      updRepoLabel: '你的 GitHub 仓库（格式：用户名/仓库名）',
+      updCheck: '检查新版本',
+      updInstall: '一键下载升级',
+      updChecking: '正在检查 GitHub 最新版本...',
+      updNoRepo: '请先填写你的 GitHub 仓库（用户名/仓库名）',
+      updLatest: '当前已是最新版本',
+      updFound: '发现新版本：',
+      updErr: '检查失败：',
+      uiLang: '界面语言',
+      exportCfg: '导出配置 JSON',
+      importCfg: '导入配置 JSON',
+      resetCfg: '恢复默认设置',
+      toastSaved: '已应用设置',
+      toastCopied: '配置 JSON 已复制到剪贴板',
+      toastImported: '配置导入成功',
+      toastReset: '已恢复默认设置',
+      toastWpSet: '自定义壁纸已保存',
+      toastCacheCleared: '翻译缓存已清空',
+      toastCatPurr: '喵~ 棱镜小猫正在为你加油！',
+      toastCatRainbow: '彩虹极光形态已解锁！',
+      trTesting: '正在测试接口连通性...',
+      trOk: '连接成功',
+      trFail: '连接失败：',
+      themeObsidian: '黑曜暗',
+      themeWarm: '暖炭黑',
+      themeOled: 'OLED纯黑',
+      themeCrystal: '晶昼白',
+      themeAlabaster: '暖玉白',
+      themeHost: '原生默认',
+      accFollow: '跟随',
+      accCobalt: '钴蓝',
+      accIris: '鸢尾紫',
+      accAmber: '琥珀',
+      accEmerald: '翡翠绿',
+      accMono: '石墨灰'
+    },
+    en: {
+      title: 'Obsidian Prism',
+      tabAppearance: 'Look',
+      tabWallpaper: 'Wall',
+      tabAI: 'AI Tr.',
+      tabTools: 'Tools',
+      secTheme: 'Theme Palette',
+      secAccent: 'Accent Tone',
+      secLayout: 'Typography & Performance',
+      followSys: 'Follow System Dark/Light',
+      followSysSub: 'Auto-switch between dark & light presets',
+      corners: 'Corner Radius',
+      cornerSharp: 'Sharp',
+      cornerBalanced: 'Balanced',
+      cornerSoft: 'Soft',
+      fontScale: 'Font Scale',
+      cjkTypo: 'CJK Typography',
+      cjkTypoSub: 'Tuned line-height and letter-spacing for CJK',
+      compactMode: 'Compact Reading Density',
+      compactModeSub: 'Tighter line-height & code size for phones',
+      perfMode: '120Hz Battery Mode (No Blur)',
+      perfModeSub: 'Disable heavy backdrop-filter to prevent lag',
+      haptics: 'Haptic Feedback',
+      hapticsSub: 'Subtle vibration on toggle & theme changes',
+      secWp: 'Wallpaper Source',
+      wpOff: 'Off',
+      wpNebula: 'Nebula',
+      wpAurora: 'Aurora',
+      wpSunset: 'Sunset',
+      wpCrystal: 'Crystal',
+      wpCustom: 'Gallery',
+      pickImage: 'Pick Photo from Gallery',
+      clearImage: 'Clear Custom Photo',
+      wpOpacity: 'Wallpaper Opacity',
+      wpBlur: 'Wallpaper Blur',
+      wpScrim: 'Conversation Scrim',
+      secTr: 'Thought Translator (Direct API)',
+      trOff: 'Off',
+      trBilingual: 'Bilingual',
+      trImmersive: 'Immersive',
+      trUrl: 'OpenAI-Compatible Base URL',
+      trKey: 'API Key (stored locally)',
+      trModel: 'Model Name',
+      trLang: 'Target Language',
+      trTest: 'Test Connection',
+      trClearCache: 'Clear Cache',
+      secExtras: 'Mobile Extras',
+      streamFade: 'Stream Ink Fade-In',
+      streamFadeSub: 'Soft fade-in as AI responses stream',
+      pixelCat: 'Pixel Cat Companion',
+      pixelCatSub: 'Mini pixel cat above composer (tap 5x!)',
+      slashBar: 'Quick Slash Bar',
+      slashBarSub: '1-tap /compact, /plan, /btw & scroll',
+      secSystem: 'Config & System',
+      secUpdate: '1-Tap Cloud Update',
+      updRepoLabel: 'Your GitHub Repo (owner/repo)',
+      updCheck: 'Check Updates',
+      updInstall: 'Download & Upgrade',
+      updChecking: 'Checking GitHub Releases...',
+      updNoRepo: 'Enter your GitHub repo (owner/repo) first',
+      updLatest: 'Already up to date',
+      updFound: 'New version available: ',
+      updErr: 'Check failed: ',
+      uiLang: 'UI Language',
+      exportCfg: 'Export JSON',
+      importCfg: 'Import JSON',
+      resetCfg: 'Reset Defaults',
+      toastSaved: 'Settings applied',
+      toastCopied: 'Config JSON copied to clipboard',
+      toastImported: 'Config imported',
+      toastReset: 'Reset to defaults',
+      toastWpSet: 'Custom wallpaper saved',
+      toastCacheCleared: 'Translation cache cleared',
+      toastCatPurr: 'Meow~ Prism Cat is cheering for you!',
+      toastCatRainbow: 'Rainbow Aurora mode unlocked!',
+      trTesting: 'Testing API connection...',
+      trOk: 'Connected',
+      trFail: 'Failed: ',
+      themeObsidian: 'Obsidian',
+      themeWarm: 'Warm Dark',
+      themeOled: 'OLED Black',
+      themeCrystal: 'Crystal',
+      themeAlabaster: 'Alabaster',
+      themeHost: 'Stock',
+      accFollow: 'Auto',
+      accCobalt: 'Cobalt',
+      accIris: 'Iris',
+      accAmber: 'Amber',
+      accEmerald: 'Emerald',
+      accMono: 'Mono'
+    }
+  };
+
+  var BUILTIN_WP = {
+    nebula: 'radial-gradient(circle at 20% 20%, #312e81 0%, transparent 52%), radial-gradient(circle at 82% 28%, #1d4ed8 0%, transparent 48%), radial-gradient(circle at 50% 85%, #4c1d95 0%, #09090b 75%)',
+    aurora: 'radial-gradient(circle at 18% 22%, #0d9488 0%, transparent 50%), radial-gradient(circle at 80% 30%, #6366f1 0%, transparent 52%), radial-gradient(circle at 48% 82%, #1e1b4b 0%, #06080f 78%)',
+    sunset: 'radial-gradient(circle at 22% 20%, #c2410c 0%, transparent 52%), radial-gradient(circle at 78% 35%, #b45309 0%, transparent 50%), radial-gradient(circle at 50% 88%, #451a03 0%, #100e0d 76%)',
+    crystal: 'radial-gradient(circle at 20% 18%, #93c5fd 0%, transparent 52%), radial-gradient(circle at 82% 26%, #c4b5fd 0%, transparent 50%), linear-gradient(160deg, #e0f2fe 0%, #f8fafc 100%)'
+  };
+
+  var cfg = loadConfig();
+  var activeTab = 'appearance';
+  var customWpDataUrl = null;
+  var trCache = loadTrCache();
+  var trInFlight = 0;
+  var trQueue = [];
+  var fabIdleTimer = null;
+  var catTapCount = 0;
+  var catRainbow = false;
+  var updateState = { checking: false, msg: '', hasUpdate: false, latestTag: '', apkUrl: '' };
+
+  function getConfiguredUpdateRepo() {
+    var r = String(cfg.updateRepo || '').trim();
+    if (!r || r === '__PRISM_DEFAULT_UPDATE_REPO__') return '';
+    return r.replace(/^https?:\/\/github\.com\//i, '').replace(/\/+$/, '');
+  }
+
+  function getInstalledAppVer() {
+    try {
+      if (window.Android && typeof window.Android.getAppVersion === 'function') {
+        var v = window.Android.getAppVersion();
+        if (v) return String(v).trim();
+      }
+    } catch (e) {}
+    return '2.42.0';
+  }
+
+  function cmpSemver(a, b) {
+    var pa = String(a || '').replace(/^v/i, '').split('.').map(function (n) { return parseInt(n, 10) || 0; });
+    var pb = String(b || '').replace(/^v/i, '').split('.').map(function (n) { return parseInt(n, 10) || 0; });
+    for (var i = 0; i < 3; i++) {
+      if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+    }
+    return 0;
+  }
+
+  function openExternalApkUrl(url) {
+    if (!url) return;
+    try {
+      if (window.Android && typeof window.Android.openExternalUrl === 'function') {
+        window.Android.openExternalUrl(url);
+        return;
+      }
+    } catch (e) {}
+    try {
+      var a = document.createElement('a');
+      a.href = url;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch (e) {
+      window.open(url, '_blank');
+    }
+  }
+
+  function checkCloudUpdate(silent) {
+    var repo = getConfiguredUpdateRepo();
+    if (!repo) {
+      if (!silent) {
+        updateState.msg = t('updNoRepo');
+        renderSheet();
+      }
+      return;
+    }
+    updateState.checking = true;
+    if (!silent) {
+      updateState.msg = t('updChecking');
+      renderSheet();
+    }
+    fetch('https://api.github.com/repos/' + repo + '/releases/latest')
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (rel) {
+        updateState.checking = false;
+        var tag = String(rel.tag_name || '').trim();
+        var apkAsset = (rel.assets || []).find(function (a) { return a && a.name && /\.apk$/i.test(a.name); });
+        var cur = getInstalledAppVer();
+        if (tag && apkAsset && cmpSemver(tag, cur) > 0) {
+          updateState.hasUpdate = true;
+          updateState.latestTag = tag;
+          updateState.apkUrl = apkAsset.browser_download_url;
+          updateState.msg = t('updFound') + tag + ' (当前 v' + cur + ')';
+          var fab = document.getElementById('ag-prism-m-fab');
+          if (fab) fab.classList.add('has-update');
+          if (silent) showToast(t('updFound') + tag);
+        } else {
+          updateState.hasUpdate = false;
+          updateState.latestTag = tag || cur;
+          updateState.apkUrl = apkAsset ? apkAsset.browser_download_url : '';
+          updateState.msg = t('updLatest') + ' (v' + cur + ')';
+          var fab2 = document.getElementById('ag-prism-m-fab');
+          if (fab2) fab2.classList.remove('has-update');
+        }
+        if (!silent) renderSheet();
+      })
+      .catch(function (err) {
+        updateState.checking = false;
+        if (!silent) {
+          updateState.msg = t('updErr') + err.message;
+          renderSheet();
+        }
+      });
+  }
+
+  function loadConfig() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        return Object.assign({}, DEFAULT_CFG, parsed);
+      }
+    } catch (e) {}
+    return Object.assign({}, DEFAULT_CFG);
+  }
+
+  function saveConfig() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+    } catch (e) {}
+  }
+
+  function getLang() {
+    if (cfg.uiLang === 'zh-CN' || cfg.uiLang === 'en') return cfg.uiLang;
+    var nav = (navigator.language || '').toLowerCase();
+    return nav.indexOf('zh') === 0 ? 'zh-CN' : 'en';
+  }
+
+  function t(key) {
+    var dict = I18N[getLang()] || I18N.en;
+    return dict[key] || I18N.en[key] || key;
+  }
+
+  function haptic(ms) {
+    if (!cfg.haptics) return;
+    try {
+      if (navigator.vibrate) navigator.vibrate(ms || 10);
+    } catch (e) {}
+  }
+
+  var toastTimer = null;
+  function showToast(msg) {
+    var el = document.getElementById('ag-prism-m-toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      el.classList.remove('show');
+    }, 2200);
+  }
+
+  /* --- IndexedDB for Local Wallpaper Image --- */
+  function openIdb(cb) {
+    try {
+      var req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = function (ev) {
+        var db = ev.target.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = function () { cb(null, req.result); };
+      req.onerror = function () { cb(req.error || new Error('idb')); };
+    } catch (e) { cb(e); }
+  }
+
+  function idbGet(key, cb) {
+    openIdb(function (err, db) {
+      if (err || !db) return cb(null);
+      try {
+        var tx = db.transaction(IDB_STORE, 'readonly');
+        var r = tx.objectStore(IDB_STORE).get(key);
+        r.onsuccess = function () { cb(r.result || null); };
+        r.onerror = function () { cb(null); };
+      } catch (e) { cb(null); }
+    });
+  }
+
+  function idbSet(key, val, cb) {
+    openIdb(function (err, db) {
+      if (err || !db) return cb && cb(err);
+      try {
+        var tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(val, key);
+        tx.oncomplete = function () { cb && cb(null); };
+        tx.onerror = function () { cb && cb(tx.error); };
+      } catch (e) { cb && cb(e); }
+    });
+  }
+
+  /* --- Apply Theme & Sync Android System Bars --- */
+  function resolveActivePreset() {
+    if (cfg.followSystem) {
+      var isSysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      return isSysDark ? (cfg.darkFallback || 'obsidian') : (cfg.lightFallback || 'crystal');
+    }
+    return cfg.themePreset || 'obsidian';
+  }
+
+  function applyThemeAndStyles() {
+    var html = document.documentElement;
+    var preset = resolveActivePreset();
+    var isLight = (preset === 'crystal' || preset === 'alabaster');
+    var paletteAttr = 'obsidian';
+    var lightPresetAttr = 'crystal';
+
+    if (preset === 'host') {
+      paletteAttr = 'host';
+      isLight = document.body && document.body.classList.contains('theme-light');
+    } else if (preset === 'warm') {
+      paletteAttr = 'warm';
+    } else if (preset === 'oled') {
+      paletteAttr = 'oled';
+    } else if (preset === 'crystal') {
+      paletteAttr = 'obsidian';
+      lightPresetAttr = 'crystal';
+    } else if (preset === 'alabaster') {
+      paletteAttr = 'obsidian';
+      lightPresetAttr = 'alabaster';
+    }
+
+    html.setAttribute('data-ag-cs-style', '1');
+    html.setAttribute('data-ag-cs-palette', paletteAttr);
+    html.setAttribute('data-ag-cs-theme', isLight ? 'light' : 'dark');
+    html.setAttribute('data-ag-cs-light-preset', lightPresetAttr);
+    html.setAttribute('data-ag-cs-accent', cfg.accent || 'cobalt');
+    html.setAttribute('data-ag-cs-corners', cfg.corners || 'balanced');
+    html.setAttribute('data-ag-cs-ambient', cfg.ambient || '0.7');
+    html.setAttribute('data-ag-cs-cjk', cfg.cjkTypo ? '1' : '0');
+    html.setAttribute('data-ag-prism-perf', cfg.perfMode === 'battery' ? 'battery' : 'quality');
+    html.setAttribute('data-ag-prism-compact', cfg.compactMode ? '1' : '0');
+
+    var scale = Math.max(85, Math.min(130, Number(cfg.fontScale) || 100)) / 100;
+    if (scale !== 1) {
+      html.setAttribute('data-ag-prism-font-scale', '1');
+      html.style.setProperty('--ag-prism-font-scale', String(scale));
+    } else {
+      html.removeAttribute('data-ag-prism-font-scale');
+      html.style.removeProperty('--ag-prism-font-scale');
+    }
+
+    // Sync with antigravity-android theme_sync & native Android status/nav bar
+    if (preset !== 'host') {
+      html.classList.toggle('light', isLight);
+      html.classList.toggle('dark', !isLight);
+      if (document.body) {
+        document.body.classList.toggle('theme-light', isLight);
+        document.body.classList.toggle('theme-dark', !isLight);
+      }
+      try {
+        if (window.Android && typeof window.Android.onVisualThemeChanged === 'function') {
+          window.Android.onVisualThemeChanged(isLight ? 'light' : 'dark');
+        }
+      } catch (e) {}
+    }
+
+    applyWallpaper();
+    applyExtrasVisibility();
+  }
+
+  function applyWallpaper() {
+    var html = document.documentElement;
+    var imgEl = document.getElementById('ag-prism-m-wallpaper-img');
+    var mode = cfg.wpMode || 'off';
+    var active = false;
+
+    if (imgEl) {
+      if (mode === 'custom' && customWpDataUrl) {
+        imgEl.style.backgroundImage = 'url("' + customWpDataUrl.replace(/"/g, '\\"') + '")';
+        active = true;
+      } else if (BUILTIN_WP[mode]) {
+        imgEl.style.backgroundImage = BUILTIN_WP[mode];
+        active = true;
+      } else {
+        imgEl.style.backgroundImage = 'none';
+      }
+    }
+
+    html.setAttribute('data-ag-prism-wp', active ? '1' : '0');
+    html.style.setProperty('--ag-prism-wp-opacity', String((Number(cfg.wpOpacity) || 34) / 100));
+    html.style.setProperty('--ag-prism-wp-blur', (Number(cfg.wpBlur) || 0) + 'px');
+    html.style.setProperty('--ag-prism-wp-scrim', String((Number(cfg.wpScrim) || 45) / 100));
+  }
+
+  function applyExtrasVisibility() {
+    var cat = document.getElementById('ag-prism-m-cat');
+    if (cat) cat.classList.toggle('visible', !!cfg.pixelCat);
+    var sb = document.getElementById('ag-prism-m-slashbar');
+    if (sb) sb.classList.toggle('visible', !!cfg.slashBar);
+  }
+
+  /* --- Thought Process Translator --- */
+  function loadTrCache() {
+    try {
+      var raw = localStorage.getItem(TR_CACHE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) { return {}; }
+  }
+
+  function saveTrCache() {
+    try {
+      var keys = Object.keys(trCache);
+      if (keys.length > 120) {
+        keys.slice(0, keys.length - 100).forEach(function (k) { delete trCache[k]; });
+      }
+      localStorage.setItem(TR_CACHE_KEY, JSON.stringify(trCache));
+    } catch (e) {}
+  }
+
+  function hashText(str) {
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(36) + '_' + str.length;
+  }
+
+  function resolveChatEndpoint(base) {
+    var clean = String(base || '').trim().replace(/\/+$/, '');
+    if (!clean) return 'https://api.openai.com/v1/chat/completions';
+    if (/\/chat\/completions$/i.test(clean)) return clean;
+    return clean + '/chat/completions';
+  }
+
+  function callTranslateApi(text, cb) {
+    var url = resolveChatEndpoint(cfg.trBaseUrl);
+    var headers = { 'Content-Type': 'application/json' };
+    if (cfg.trApiKey && cfg.trApiKey.trim()) {
+      headers['Authorization'] = 'Bearer ' + cfg.trApiKey.trim();
+    }
+    var langMap = { 'zh-CN': 'Simplified Chinese', 'zh-TW': 'Traditional Chinese', 'en': 'English', 'ja': 'Japanese' };
+    var targetName = langMap[cfg.trTargetLang] || 'Simplified Chinese';
+    var payload = {
+      model: (cfg.trModel || 'gpt-4o-mini').trim(),
+      temperature: 0.2,
+      messages: [
+        { role: 'system', content: 'Translate the following AI chain-of-thought concisely and accurately into ' + targetName + '. Preserve code identifiers, file paths, and markdown formatting. Output only the translation.' },
+        { role: 'user', content: text }
+      ]
+    };
+
+    fetch(url, { method: 'POST', headers: headers, body: JSON.stringify(payload) })
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (data) {
+        var out = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+        if (!out) throw new Error('Empty response');
+        cb(null, out.trim());
+      })
+      .catch(function (err) { cb(err); });
+  }
+
+  function pumpTrQueue() {
+    while (trInFlight < 2 && trQueue.length > 0) {
+      var job = trQueue.shift();
+      if (!job || !document.contains(job.el)) continue;
+      (function (j) {
+        trInFlight++;
+        callTranslateApi(j.text, function (err, translated) {
+          trInFlight--;
+          if (!err && translated) {
+            trCache[j.key] = translated;
+            saveTrCache();
+            renderTranslationOnEl(j.el, translated);
+          } else {
+            j.el.removeAttribute('data-ag-pm-tr-key');
+          }
+          pumpTrQueue();
+        });
+      })(job);
+    }
+  }
+
+  function renderTranslationOnEl(el, translated) {
+    if (!document.contains(el)) return;
+    var box = el.parentElement && el.parentElement.querySelector(':scope > .ag-prism-m-tr-box[data-for="' + el.getAttribute('data-ag-pm-tr-id') + '"]');
+    if (!box) {
+      box = document.createElement('div');
+      box.className = 'ag-prism-m-tr-box';
+      box.setAttribute('data-for', el.getAttribute('data-ag-pm-tr-id') || '');
+      el.insertAdjacentElement('afterend', box);
+    }
+    box.innerHTML = '';
+    var badge = document.createElement('div');
+    badge.className = 'ag-prism-m-tr-badge';
+    badge.textContent = 'Prism AI';
+    var content = document.createElement('div');
+    content.textContent = translated;
+    box.appendChild(badge);
+    box.appendChild(content);
+
+    if (cfg.trMode === 'immersive') {
+      el.classList.add('ag-prism-m-tr-hidden');
+    } else {
+      el.classList.remove('ag-prism-m-tr-hidden');
+    }
+  }
+
+  var trIdSeq = 0;
+  function scanThoughtBlocks() {
+    if (cfg.trMode === 'off') {
+      document.querySelectorAll('.ag-prism-m-tr-box').forEach(function (b) { b.remove(); });
+      document.querySelectorAll('.ag-prism-m-tr-hidden').forEach(function (e) { e.classList.remove('ag-prism-m-tr-hidden'); });
+      return;
+    }
+    var selectors = [
+      '[data-testid*="thought"]:not(.ag-prism-m-tr-box)',
+      '[data-testid*="thinking"]:not(.ag-prism-m-tr-box)',
+      '[data-testid*="reasoning"]:not(.ag-prism-m-tr-box)'
+    ].join(',');
+    var nodes = document.querySelectorAll(selectors);
+    nodes.forEach(function (el) {
+      if (el.closest('#ag-prism-m-sheet')) return;
+      var text = (el.innerText || '').trim();
+      if (text.length < 24 || text.length > 6000) return;
+      var key = cfg.trTargetLang + ':' + hashText(text);
+      if (!el.getAttribute('data-ag-pm-tr-id')) {
+        el.setAttribute('data-ag-pm-tr-id', 't' + (++trIdSeq));
+      }
+      if (trCache[key]) {
+        el.setAttribute('data-ag-pm-tr-key', key);
+        renderTranslationOnEl(el, trCache[key]);
+        return;
+      }
+      if (el.getAttribute('data-ag-pm-tr-key') === key) return;
+      if (!cfg.trApiKey && !/localhost|127\.0\.0\.1/i.test(cfg.trBaseUrl || '')) return;
+      el.setAttribute('data-ag-pm-tr-key', key);
+      trQueue.push({ el: el, text: text, key: key });
+    });
+    pumpTrQueue();
+  }
+
+  /* --- Stream Fade + Thought Observer --- */
+  var scanTimer = null;
+  function installObservers() {
+    var mo = new MutationObserver(function (mutations) {
+      if (cfg.streamFade) {
+        for (var i = 0; i < mutations.length; i++) {
+          var added = mutations[i].addedNodes;
+          for (var j = 0; j < added.length; j++) {
+            var n = added[j];
+            if (n.nodeType === 1 && (n.tagName === 'P' || n.tagName === 'LI' || n.tagName === 'PRE')) {
+              if (n.closest && n.closest('[data-testid="planner-response-text"],[data-testid="agent-response"]')) {
+                n.classList.add('ag-prism-m-ink-in');
+              }
+            }
+          }
+        }
+      }
+      if (cfg.trMode !== 'off') {
+        clearTimeout(scanTimer);
+        scanTimer = setTimeout(scanThoughtBlocks, 650);
+      }
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+
+    // Watch system dark/light changes
+    if (window.matchMedia) {
+      var mq = window.matchMedia('(prefers-color-scheme: dark)');
+      var onChange = function () { if (cfg.followSystem) applyThemeAndStyles(); };
+      if (mq.addEventListener) mq.addEventListener('change', onChange);
+      else if (mq.addListener) mq.addListener(onChange);
+    }
+
+    // Auto-hide floating widgets when soft keyboard opens
+    var baseH = window.innerHeight || screen.height;
+    function updateKbState() {
+      var vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+      if (vh > baseH) baseH = vh;
+      var kbOpen = vh < baseH * 0.78;
+      ['ag-prism-m-fab', 'ag-prism-m-cat', 'ag-prism-m-slashbar'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.classList.toggle('ag-kb-hidden', kbOpen);
+      });
+    }
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', updateKbState, { passive: true });
+    }
+    window.addEventListener('resize', updateKbState, { passive: true });
+  }
+
+  /* --- Quick Slash Bar Actions --- */
+  function insertSlashCommand(cmd) {
+    haptic(10);
+    var editor = document.querySelector('[data-lexical-editor="true"], textarea, [contenteditable="true"]');
+    if (!editor) {
+      showToast(cmd);
+      return;
+    }
+    editor.focus();
+    if (editor.tagName === 'TEXTAREA' || editor.tagName === 'INPUT') {
+      var val = editor.value || '';
+      editor.value = cmd + ' ' + val;
+      editor.dispatchEvent(new Event('input', { bubbles: true }));
+    } else {
+      try {
+        document.execCommand('insertText', false, cmd + ' ');
+      } catch (e) {
+        editor.textContent = cmd + ' ' + (editor.textContent || '');
+        editor.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    }
+  }
+
+  function scrollChat(toBottom) {
+    haptic(8);
+    var candidates = Array.prototype.slice.call(document.querySelectorAll('main, [data-main-content-body], [class*="overflow-y-auto"]'));
+    var best = null;
+    var bestScroll = 0;
+    candidates.forEach(function (el) {
+      if (el.closest('#ag-prism-m-sheet')) return;
+      var diff = el.scrollHeight - el.clientHeight;
+      if (diff > bestScroll) { bestScroll = diff; best = el; }
+    });
+    if (best) {
+      best.scrollTo({ top: toBottom ? best.scrollHeight : 0, behavior: 'smooth' });
+    }
+  }
+
+  /* --- Build Floating UI & Bottom Sheet --- */
+  function createSvgPrismLogo() {
+    return '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+      '<defs><linearGradient id="agpGrad" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">' +
+      '<stop offset="0%" stop-color="#60A5FA"/><stop offset="50%" stop-color="#A78BFA"/><stop offset="100%" stop-color="#34D399"/>' +
+      '</linearGradient></defs>' +
+      '<polygon points="12,2 21,18 3,18" stroke="url(#agpGrad)" stroke-width="2" fill="rgba(96,165,250,0.14)" stroke-linejoin="round"/>' +
+      '<line x1="12" y1="2" x2="12" y2="18" stroke="url(#agpGrad)" stroke-width="1.4" opacity="0.8"/>' +
+      '<line x1="7.5" y1="10" x2="16.5" y2="10" stroke="url(#agpGrad)" stroke-width="1.2" opacity="0.65"/>' +
+      '</svg>';
+  }
+
+  function createPixelCatSvg() {
+    return '<svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">' +
+      '<rect x="3" y="3" width="2" height="2" fill="#A78BFA"/>' +
+      '<rect x="11" y="3" width="2" height="2" fill="#A78BFA"/>' +
+      '<rect x="3" y="5" width="10" height="7" fill="#1E1B2E"/>' +
+      '<rect x="4" y="4" width="8" height="1" fill="#1E1B2E"/>' +
+      '<rect x="5" y="7" width="2" height="2" fill="#60A5FA"/>' +
+      '<rect x="9" y="7" width="2" height="2" fill="#60A5FA"/>' +
+      '<rect x="7" y="9" width="2" height="1" fill="#F472B6"/>' +
+      '<rect x="4" y="12" width="8" height="2" fill="#2E294E"/>' +
+      '<rect x="12" y="10" width="2" height="2" fill="#A78BFA"/>' +
+      '<rect x="13" y="8" width="1" height="2" fill="#C4B5FD"/>' +
+      '</svg>';
+  }
+
+  function mountDom() {
+    // 1. Wallpaper Layer
+    var wp = document.createElement('div');
+    wp.id = 'ag-prism-m-wallpaper';
+    wp.innerHTML = '<div id="ag-prism-m-wallpaper-img"></div><div id="ag-prism-m-wallpaper-scrim"></div>';
+    document.body.prepend(wp);
+
+    // 2. Toast
+    var toast = document.createElement('div');
+    toast.id = 'ag-prism-m-toast';
+    document.body.appendChild(toast);
+
+    // 3. Pixel Cat
+    var cat = document.createElement('div');
+    cat.id = 'ag-prism-m-cat';
+    cat.innerHTML = createPixelCatSvg();
+    cat.addEventListener('click', function () {
+      haptic(14);
+      catTapCount++;
+      cat.classList.add('hop');
+      setTimeout(function () { cat.classList.remove('hop'); }, 260);
+      if (catTapCount >= 5) {
+        catRainbow = !catRainbow;
+        catTapCount = 0;
+        cat.classList.toggle('rainbow', catRainbow);
+        showToast(t('toastCatRainbow'));
+      } else {
+        showToast(t('toastCatPurr'));
+      }
+    });
+    document.body.appendChild(cat);
+
+    // 4. Quick Slash Bar
+    var sb = document.createElement('div');
+    sb.id = 'ag-prism-m-slashbar';
+    var cmds = [
+      { label: '/compact', fn: function () { insertSlashCommand('/compact'); } },
+      { label: '/plan', fn: function () { insertSlashCommand('/plan'); } },
+      { label: '/btw', fn: function () { insertSlashCommand('/btw'); } },
+      { label: '↑', fn: function () { scrollChat(false); } },
+      { label: '↓', fn: function () { scrollChat(true); } }
+    ];
+    cmds.forEach(function (c) {
+      var b = document.createElement('button');
+      b.className = 'ag-pm-slash-btn';
+      b.textContent = c.label;
+      b.addEventListener('click', c.fn);
+      sb.appendChild(b);
+    });
+    document.body.appendChild(sb);
+
+    // 5. Draggable Edge-Snap Floating Pill
+    var fab = document.createElement('button');
+    fab.id = 'ag-prism-m-fab';
+    fab.setAttribute('aria-label', 'Obsidian Prism Dock');
+    fab.innerHTML = createSvgPrismLogo();
+    document.body.appendChild(fab);
+    initFabDrag(fab);
+
+    // 6. Bottom Sheet Backdrop & Sheet
+    var backdrop = document.createElement('div');
+    backdrop.id = 'ag-prism-m-backdrop';
+    backdrop.addEventListener('click', closeSheet);
+    document.body.appendChild(backdrop);
+
+    var sheet = document.createElement('div');
+    sheet.id = 'ag-prism-m-sheet';
+    document.body.appendChild(sheet);
+
+    // Hidden File Input for Gallery Wallpaper
+    var fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.accept = 'image/*';
+    fileInput.id = 'ag-prism-m-wp-file';
+    fileInput.style.display = 'none';
+    fileInput.addEventListener('change', function () {
+      var file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        customWpDataUrl = reader.result;
+        cfg.wpMode = 'custom';
+        saveConfig();
+        idbSet('customWallpaper', customWpDataUrl, function () {
+          applyWallpaper();
+          renderSheet();
+          showToast(t('toastWpSet'));
+        });
+      };
+      reader.readAsDataURL(file);
+      fileInput.value = '';
+    });
+    document.body.appendChild(fileInput);
+  }
+
+  function initFabDrag(fab) {
+    var pos = { side: 'right', yRatio: 0.42 };
+    try {
+      var saved = JSON.parse(localStorage.getItem(FAB_POS_KEY) || 'null');
+      if (saved && typeof saved.yRatio === 'number') pos = saved;
+    } catch (e) {}
+
+    function placeFab() {
+      var w = window.innerWidth || 390;
+      var h = window.innerHeight || 800;
+      var y = Math.max(56, Math.min(h - 110, Math.round(pos.yRatio * h)));
+      fab.style.top = y + 'px';
+      fab.style.left = (pos.side === 'left' ? 10 : (w - 54)) + 'px';
+    }
+    placeFab();
+    window.addEventListener('resize', placeFab, { passive: true });
+
+    function scheduleIdle() {
+      fab.classList.remove('ag-idle');
+      clearTimeout(fabIdleTimer);
+      fabIdleTimer = setTimeout(function () { fab.classList.add('ag-idle'); }, 3500);
+    }
+    scheduleIdle();
+
+    var dragging = false;
+    var moved = false;
+    var startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+    fab.addEventListener('pointerdown', function (e) {
+      dragging = true;
+      moved = false;
+      startX = e.clientX;
+      startY = e.clientY;
+      var rect = fab.getBoundingClientRect();
+      origLeft = rect.left;
+      origTop = rect.top;
+      fab.setPointerCapture(e.pointerId);
+      fab.classList.add('ag-dragging');
+      clearTimeout(fabIdleTimer);
+    });
+
+    fab.addEventListener('pointermove', function (e) {
+      if (!dragging) return;
+      var dx = e.clientX - startX;
+      var dy = e.clientY - startY;
+      if (Math.abs(dx) > 6 || Math.abs(dy) > 6) moved = true;
+      if (!moved) return;
+      var w = window.innerWidth || 390;
+      var h = window.innerHeight || 800;
+      var nx = Math.max(6, Math.min(w - 50, origLeft + dx));
+      var ny = Math.max(40, Math.min(h - 70, origTop + dy));
+      fab.style.left = nx + 'px';
+      fab.style.top = ny + 'px';
+    });
+
+    function endDrag(e) {
+      if (!dragging) return;
+      dragging = false;
+      fab.classList.remove('ag-dragging');
+      try { fab.releasePointerCapture(e.pointerId); } catch (err) {}
+      if (!moved) {
+        haptic(12);
+        openSheet();
+      } else {
+        var rect = fab.getBoundingClientRect();
+        var w = window.innerWidth || 390;
+        var h = window.innerHeight || 800;
+        pos.side = (rect.left + 22) < w / 2 ? 'left' : 'right';
+        pos.yRatio = Math.max(0.08, Math.min(0.86, rect.top / h));
+        try { localStorage.setItem(FAB_POS_KEY, JSON.stringify(pos)); } catch (err) {}
+        placeFab();
+      }
+      scheduleIdle();
+    }
+    fab.addEventListener('pointerup', endDrag);
+    fab.addEventListener('pointercancel', endDrag);
+  }
+
+  function openSheet() {
+    renderSheet();
+    document.getElementById('ag-prism-m-backdrop').classList.add('open');
+    document.getElementById('ag-prism-m-sheet').classList.add('open');
+  }
+
+  function closeSheet() {
+    document.getElementById('ag-prism-m-backdrop').classList.remove('open');
+    document.getElementById('ag-prism-m-sheet').classList.remove('open');
+  }
+
+  function bindSwipeClose(handleEl, sheetEl) {
+    var startY = 0, active = false, dy = 0;
+    handleEl.addEventListener('pointerdown', function (e) {
+      if (e.target && e.target.closest('button')) return;
+      active = true;
+      startY = e.clientY;
+      dy = 0;
+      sheetEl.style.transition = 'none';
+      handleEl.setPointerCapture(e.pointerId);
+    });
+    handleEl.addEventListener('pointermove', function (e) {
+      if (!active) return;
+      dy = Math.max(0, e.clientY - startY);
+      sheetEl.style.transform = 'translateY(' + dy + 'px)';
+    });
+    function finish(e) {
+      if (!active) return;
+      active = false;
+      sheetEl.style.transition = '';
+      sheetEl.style.transform = '';
+      try { handleEl.releasePointerCapture(e.pointerId); } catch (err) {}
+      if (dy > 80) closeSheet();
+    }
+    handleEl.addEventListener('pointerup', finish);
+    handleEl.addEventListener('pointercancel', finish);
+  }
+
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function makeToggleRow(title, sub, val, onToggle) {
+    var row = el('div', 'ag-pm-row');
+    var left = el('div', 'ag-pm-row-label');
+    left.appendChild(el('div', 'ag-pm-row-title', title));
+    if (sub) left.appendChild(el('div', 'ag-pm-row-sub', sub));
+    var sw = el('button', 'ag-pm-switch' + (val ? ' on' : ''));
+    sw.addEventListener('click', function () {
+      haptic(10);
+      onToggle(!val);
+    });
+    row.appendChild(left);
+    row.appendChild(sw);
+    return row;
+  }
+
+  function makeRangeRow(label, min, max, step, val, unit, onInput) {
+    var wrap = el('div', 'ag-pm-range-wrap');
+    var head = el('div', 'ag-pm-range-head');
+    head.appendChild(el('span', '', label));
+    var valSpan = el('span', '', val + unit);
+    head.appendChild(valSpan);
+    var input = el('input', 'ag-pm-range');
+    input.type = 'range';
+    input.min = min;
+    input.max = max;
+    input.step = step;
+    input.value = val;
+    input.addEventListener('input', function () {
+      valSpan.textContent = input.value + unit;
+      onInput(Number(input.value));
+    });
+    wrap.appendChild(head);
+    wrap.appendChild(input);
+    return wrap;
+  }
+
+  function renderSheet() {
+    var sheet = document.getElementById('ag-prism-m-sheet');
+    if (!sheet) return;
+    sheet.innerHTML = '';
+
+    // Handle & Header
+    var handleWrap = el('div', 'ag-pm-handle-wrap');
+    handleWrap.appendChild(el('div', 'ag-pm-handle'));
+    var header = el('div', 'ag-pm-header');
+    var titleWrap = el('div', 'ag-pm-title');
+    titleWrap.innerHTML = createSvgPrismLogo();
+    titleWrap.querySelector('svg').style.width = '20px';
+    titleWrap.querySelector('svg').style.height = '20px';
+    titleWrap.appendChild(el('span', '', t('title')));
+    titleWrap.appendChild(el('span', 'ag-pm-ver', VERSION));
+    var closeBtn = el('button', 'ag-pm-close', '×');
+    closeBtn.addEventListener('click', closeSheet);
+    header.appendChild(titleWrap);
+    header.appendChild(closeBtn);
+    handleWrap.appendChild(header);
+    sheet.appendChild(handleWrap);
+    bindSwipeClose(handleWrap, sheet);
+
+    // Tabs
+    var tabsBar = el('div', 'ag-pm-tabs');
+    var tabs = [
+      { id: 'appearance', label: t('tabAppearance') },
+      { id: 'wallpaper', label: t('tabWallpaper') },
+      { id: 'ai', label: t('tabAI') },
+      { id: 'tools', label: t('tabTools') }
+    ];
+    tabs.forEach(function (tb) {
+      var b = el('button', 'ag-pm-tab' + (activeTab === tb.id ? ' active' : ''), tb.label);
+      b.addEventListener('click', function () {
+        haptic(8);
+        activeTab = tb.id;
+        renderSheet();
+      });
+      tabsBar.appendChild(b);
+    });
+    sheet.appendChild(tabsBar);
+
+    var body = el('div', 'ag-pm-body');
+
+    if (activeTab === 'appearance') {
+      // Theme Grid
+      var secT = el('div', 'ag-pm-section');
+      secT.appendChild(el('div', 'ag-pm-sec-title', t('secTheme')));
+      var grid = el('div', 'ag-pm-theme-grid');
+      var themes = [
+        { id: 'obsidian', name: t('themeObsidian'), bg: 'linear-gradient(135deg,#09090B,#181922)', dot: '#669DF6' },
+        { id: 'warm', name: t('themeWarm'), bg: 'linear-gradient(135deg,#10100F,#23201D)', dot: '#D97757' },
+        { id: 'oled', name: t('themeOled'), bg: '#000000', dot: '#34D399' },
+        { id: 'crystal', name: t('themeCrystal'), bg: 'linear-gradient(135deg,#E8EEF6,#FFFFFF)', dot: '#2563EB' },
+        { id: 'alabaster', name: t('themeAlabaster'), bg: 'linear-gradient(135deg,#EBE6DC,#FBF9F5)', dot: '#C25934' },
+        { id: 'host', name: t('themeHost'), bg: 'linear-gradient(135deg,#1E293B,#475569)', dot: '#94A3B8' }
+      ];
+      themes.forEach(function (th) {
+        var card = el('button', 'ag-pm-theme-card' + (!cfg.followSystem && cfg.themePreset === th.id ? ' active' : ''));
+        var sw = el('div', 'ag-pm-swatch');
+        sw.style.background = th.bg;
+        var d = el('span', 'ag-pm-swatch-dot');
+        d.style.background = th.dot;
+        sw.appendChild(d);
+        card.appendChild(sw);
+        card.appendChild(el('span', '', th.name));
+        card.addEventListener('click', function () {
+          haptic(12);
+          cfg.followSystem = false;
+          cfg.themePreset = th.id;
+          if (th.id === 'obsidian' || th.id === 'warm' || th.id === 'oled') cfg.darkFallback = th.id;
+          if (th.id === 'crystal' || th.id === 'alabaster') cfg.lightFallback = th.id;
+          saveConfig();
+          applyThemeAndStyles();
+          renderSheet();
+        });
+        grid.appendChild(card);
+      });
+      secT.appendChild(grid);
+      secT.appendChild(makeToggleRow(t('followSys'), t('followSysSub'), cfg.followSystem, function (v) {
+        cfg.followSystem = v; saveConfig(); applyThemeAndStyles(); renderSheet();
+      }));
+      body.appendChild(secT);
+
+      // Accents
+      var secA = el('div', 'ag-pm-section');
+      secA.appendChild(el('div', 'ag-pm-sec-title', t('secAccent')));
+      var accRow = el('div', 'ag-pm-pill-row');
+      var accents = [
+        { id: 'follow', name: t('accFollow'), color: 'conic-gradient(#4285F4,#9B72CB,#EA4335,#FBBC04,#4285F4)' },
+        { id: 'cobalt', name: t('accCobalt'), color: '#669DF6' },
+        { id: 'iris', name: t('accIris'), color: '#A58AF8' },
+        { id: 'amber', name: t('accAmber'), color: '#F2B84B' },
+        { id: 'emerald', name: t('accEmerald'), color: '#34D399' },
+        { id: 'mono', name: t('accMono'), color: '#94A3B8' }
+      ];
+      accents.forEach(function (ac) {
+        var chip = el('button', 'ag-pm-chip' + (cfg.accent === ac.id ? ' active' : ''));
+        var dot = el('span', 'ag-pm-dot');
+        dot.style.background = ac.color;
+        chip.appendChild(dot);
+        chip.appendChild(el('span', '', ac.name));
+        chip.addEventListener('click', function () {
+          haptic(10);
+          cfg.accent = ac.id; saveConfig(); applyThemeAndStyles(); renderSheet();
+        });
+        accRow.appendChild(chip);
+      });
+      secA.appendChild(accRow);
+      body.appendChild(secA);
+
+      // Typography & Perf
+      var secL = el('div', 'ag-pm-section');
+      secL.appendChild(el('div', 'ag-pm-sec-title', t('secLayout')));
+      var cRow = el('div', 'ag-pm-pill-row');
+      [['sharp', t('cornerSharp')], ['balanced', t('cornerBalanced')], ['soft', t('cornerSoft')]].forEach(function (c) {
+        var b = el('button', 'ag-pm-chip' + (cfg.corners === c[0] ? ' active' : ''), c[1]);
+        b.addEventListener('click', function () {
+          haptic(8); cfg.corners = c[0]; saveConfig(); applyThemeAndStyles(); renderSheet();
+        });
+        cRow.appendChild(b);
+      });
+      secL.appendChild(cRow);
+      secL.appendChild(makeRangeRow(t('fontScale'), 90, 125, 5, cfg.fontScale, '%', function (v) {
+        cfg.fontScale = v; saveConfig(); applyThemeAndStyles();
+      }));
+      secL.appendChild(makeToggleRow(t('cjkTypo'), t('cjkTypoSub'), cfg.cjkTypo, function (v) {
+        cfg.cjkTypo = v; saveConfig(); applyThemeAndStyles(); renderSheet();
+      }));
+      secL.appendChild(makeToggleRow(t('compactMode'), t('compactModeSub'), cfg.compactMode, function (v) {
+        cfg.compactMode = v; saveConfig(); applyThemeAndStyles(); renderSheet();
+      }));
+      secL.appendChild(makeToggleRow(t('perfMode'), t('perfModeSub'), cfg.perfMode === 'battery', function (v) {
+        cfg.perfMode = v ? 'battery' : 'quality'; saveConfig(); applyThemeAndStyles(); renderSheet();
+      }));
+      secL.appendChild(makeToggleRow(t('haptics'), t('hapticsSub'), cfg.haptics, function (v) {
+        cfg.haptics = v; saveConfig(); renderSheet();
+      }));
+      body.appendChild(secL);
+
+    } else if (activeTab === 'wallpaper') {
+      var secW = el('div', 'ag-pm-section');
+      secW.appendChild(el('div', 'ag-pm-sec-title', t('secWp')));
+      var wpGrid = el('div', 'ag-pm-pill-row');
+      [
+        ['off', t('wpOff')], ['nebula', t('wpNebula')], ['aurora', t('wpAurora')],
+        ['sunset', t('wpSunset')], ['crystal', t('wpCrystal')], ['custom', t('wpCustom')]
+      ].forEach(function (w) {
+        var b = el('button', 'ag-pm-chip' + (cfg.wpMode === w[0] ? ' active' : ''), w[1]);
+        b.addEventListener('click', function () {
+          haptic(10);
+          if (w[0] === 'custom' && !customWpDataUrl) {
+            document.getElementById('ag-prism-m-wp-file').click();
+            return;
+          }
+          cfg.wpMode = w[0]; saveConfig(); applyWallpaper(); renderSheet();
+        });
+        wpGrid.appendChild(b);
+      });
+      secW.appendChild(wpGrid);
+
+      var wpBtns = el('div', 'ag-pm-btn-row');
+      var pickBtn = el('button', 'ag-pm-btn primary', t('pickImage'));
+      pickBtn.addEventListener('click', function () {
+        document.getElementById('ag-prism-m-wp-file').click();
+      });
+      var clrBtn = el('button', 'ag-pm-btn', t('clearImage'));
+      clrBtn.addEventListener('click', function () {
+        customWpDataUrl = null;
+        if (cfg.wpMode === 'custom') cfg.wpMode = 'off';
+        saveConfig();
+        idbSet('customWallpaper', null);
+        applyWallpaper();
+        renderSheet();
+      });
+      wpBtns.appendChild(pickBtn);
+      wpBtns.appendChild(clrBtn);
+      secW.appendChild(wpBtns);
+
+      secW.appendChild(makeRangeRow(t('wpOpacity'), 10, 85, 2, cfg.wpOpacity, '%', function (v) {
+        cfg.wpOpacity = v; saveConfig(); applyWallpaper();
+      }));
+      secW.appendChild(makeRangeRow(t('wpBlur'), 0, 16, 1, cfg.wpBlur, 'px', function (v) {
+        cfg.wpBlur = v; saveConfig(); applyWallpaper();
+      }));
+      secW.appendChild(makeRangeRow(t('wpScrim'), 10, 85, 2, cfg.wpScrim, '%', function (v) {
+        cfg.wpScrim = v; saveConfig(); applyWallpaper();
+      }));
+      body.appendChild(secW);
+
+    } else if (activeTab === 'ai') {
+      var secAI = el('div', 'ag-pm-section');
+      secAI.appendChild(el('div', 'ag-pm-sec-title', t('secTr')));
+      var modeRow = el('div', 'ag-pm-pill-row');
+      [['off', t('trOff')], ['bilingual', t('trBilingual')], ['immersive', t('trImmersive')]].forEach(function (m) {
+        var b = el('button', 'ag-pm-chip' + (cfg.trMode === m[0] ? ' active' : ''), m[1]);
+        b.addEventListener('click', function () {
+          haptic(10);
+          cfg.trMode = m[0]; saveConfig(); renderSheet(); scanThoughtBlocks();
+        });
+        modeRow.appendChild(b);
+      });
+      secAI.appendChild(modeRow);
+
+      var urlLabel = el('div', 'ag-pm-row-sub', t('trUrl'));
+      var urlInput = el('input', 'ag-pm-input');
+      urlInput.value = cfg.trBaseUrl || '';
+      urlInput.placeholder = 'https://api.openai.com/v1';
+      urlInput.addEventListener('change', function () { cfg.trBaseUrl = urlInput.value.trim(); saveConfig(); });
+      secAI.appendChild(urlLabel);
+      secAI.appendChild(urlInput);
+
+      var keyLabel = el('div', 'ag-pm-row-sub', t('trKey'));
+      var keyInput = el('input', 'ag-pm-input');
+      keyInput.type = 'password';
+      keyInput.value = cfg.trApiKey || '';
+      keyInput.placeholder = 'sk-...';
+      keyInput.addEventListener('change', function () { cfg.trApiKey = keyInput.value.trim(); saveConfig(); });
+      secAI.appendChild(keyLabel);
+      secAI.appendChild(keyInput);
+
+      var modLabel = el('div', 'ag-pm-row-sub', t('trModel'));
+      var modInput = el('input', 'ag-pm-input');
+      modInput.value = cfg.trModel || '';
+      modInput.placeholder = 'gpt-4o-mini / deepseek-chat';
+      modInput.addEventListener('change', function () { cfg.trModel = modInput.value.trim(); saveConfig(); });
+      secAI.appendChild(modLabel);
+      secAI.appendChild(modInput);
+
+      var langSel = el('select', 'ag-pm-select');
+      [['zh-CN', '简体中文'], ['zh-TW', '繁體中文'], ['en', 'English'], ['ja', '日本語']].forEach(function (opt) {
+        var o = document.createElement('option');
+        o.value = opt[0]; o.textContent = opt[1];
+        if (cfg.trTargetLang === opt[0]) o.selected = true;
+        langSel.appendChild(o);
+      });
+      langSel.addEventListener('change', function () { cfg.trTargetLang = langSel.value; saveConfig(); });
+      secAI.appendChild(el('div', 'ag-pm-row-sub', t('trLang')));
+      secAI.appendChild(langSel);
+
+      var statusBox = el('div', 'ag-pm-status', '');
+      statusBox.style.display = 'none';
+
+      var aiBtns = el('div', 'ag-pm-btn-row');
+      var testBtn = el('button', 'ag-pm-btn primary', t('trTest'));
+      testBtn.addEventListener('click', function () {
+        cfg.trBaseUrl = urlInput.value.trim();
+        cfg.trApiKey = keyInput.value.trim();
+        cfg.trModel = modInput.value.trim();
+        saveConfig();
+        statusBox.style.display = 'block';
+        statusBox.textContent = t('trTesting');
+        callTranslateApi('Hello, Obsidian Prism Mobile!', function (err, res) {
+          if (err) statusBox.textContent = t('trFail') + err.message;
+          else statusBox.textContent = t('trOk') + ': ' + res;
+        });
+      });
+      var clrCacheBtn = el('button', 'ag-pm-btn', t('trClearCache'));
+      clrCacheBtn.addEventListener('click', function () {
+        trCache = {};
+        try { localStorage.removeItem(TR_CACHE_KEY); } catch (e) {}
+        showToast(t('toastCacheCleared'));
+      });
+      aiBtns.appendChild(testBtn);
+      aiBtns.appendChild(clrCacheBtn);
+      secAI.appendChild(aiBtns);
+      secAI.appendChild(statusBox);
+      body.appendChild(secAI);
+
+    } else {
+      var secE = el('div', 'ag-pm-section');
+      secE.appendChild(el('div', 'ag-pm-sec-title', t('secExtras')));
+      secE.appendChild(makeToggleRow(t('streamFade'), t('streamFadeSub'), cfg.streamFade, function (v) {
+        cfg.streamFade = v; saveConfig(); renderSheet();
+      }));
+      secE.appendChild(makeToggleRow(t('pixelCat'), t('pixelCatSub'), cfg.pixelCat, function (v) {
+        cfg.pixelCat = v; saveConfig(); applyExtrasVisibility(); renderSheet();
+      }));
+      secE.appendChild(makeToggleRow(t('slashBar'), t('slashBarSub'), cfg.slashBar, function (v) {
+        cfg.slashBar = v; saveConfig(); applyExtrasVisibility(); renderSheet();
+      }));
+      body.appendChild(secE);
+
+      var secU = el('div', 'ag-pm-section');
+      secU.appendChild(el('div', 'ag-pm-sec-title', t('secUpdate')));
+      secU.appendChild(el('div', 'ag-pm-row-sub', t('updRepoLabel')));
+      var repoInput = el('input', 'ag-pm-input');
+      repoInput.value = getConfiguredUpdateRepo();
+      repoInput.placeholder = 'yourname/obsidian-prism-android';
+      repoInput.addEventListener('change', function () {
+        cfg.updateRepo = repoInput.value.trim();
+        saveConfig();
+      });
+      secU.appendChild(repoInput);
+      var updBtns = el('div', 'ag-pm-btn-row');
+      var chkBtn = el('button', 'ag-pm-btn', t('updCheck'));
+      chkBtn.addEventListener('click', function () {
+        cfg.updateRepo = repoInput.value.trim();
+        saveConfig();
+        checkCloudUpdate(false);
+      });
+      var dlBtn = el('button', 'ag-pm-btn primary', t('updInstall'));
+      dlBtn.disabled = !updateState.apkUrl;
+      dlBtn.style.opacity = updateState.apkUrl ? '1' : '0.45';
+      dlBtn.addEventListener('click', function () {
+        if (updateState.apkUrl) {
+          haptic(14);
+          openExternalApkUrl(updateState.apkUrl);
+        }
+      });
+      updBtns.appendChild(chkBtn);
+      updBtns.appendChild(dlBtn);
+      secU.appendChild(updBtns);
+      if (updateState.msg) {
+        secU.appendChild(el('div', 'ag-pm-status', updateState.msg));
+      }
+      body.appendChild(secU);
+
+      var secS = el('div', 'ag-pm-section');
+      secS.appendChild(el('div', 'ag-pm-sec-title', t('secSystem')));
+      var langRow = el('div', 'ag-pm-pill-row');
+      [['auto', 'Auto'], ['zh-CN', '简体中文'], ['en', 'English']].forEach(function (l) {
+        var b = el('button', 'ag-pm-chip' + (cfg.uiLang === l[0] ? ' active' : ''), l[1]);
+        b.addEventListener('click', function () {
+          cfg.uiLang = l[0]; saveConfig(); renderSheet();
+        });
+        langRow.appendChild(b);
+      });
+      secS.appendChild(langRow);
+
+      var sysBtns = el('div', 'ag-pm-btn-row');
+      var expBtn = el('button', 'ag-pm-btn', t('exportCfg'));
+      expBtn.addEventListener('click', function () {
+        var safe = Object.assign({}, cfg, { trApiKey: '' });
+        var json = JSON.stringify(safe, null, 2);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(json).then(function () { showToast(t('toastCopied')); });
+        } else {
+          window.prompt('Obsidian Prism Mobile Config JSON:', json);
+        }
+      });
+      var impBtn = el('button', 'ag-pm-btn', t('importCfg'));
+      impBtn.addEventListener('click', function () {
+        var raw = window.prompt('Paste Obsidian Prism Mobile Config JSON:');
+        if (!raw) return;
+        try {
+          var parsed = JSON.parse(raw);
+          cfg = Object.assign({}, DEFAULT_CFG, parsed, { trApiKey: cfg.trApiKey });
+          saveConfig();
+          applyThemeAndStyles();
+          renderSheet();
+          showToast(t('toastImported'));
+        } catch (e) {
+          showToast('Invalid JSON');
+        }
+      });
+      sysBtns.appendChild(expBtn);
+      sysBtns.appendChild(impBtn);
+      secS.appendChild(sysBtns);
+
+      var rstBtn = el('button', 'ag-pm-btn', t('resetCfg'));
+      rstBtn.addEventListener('click', function () {
+        cfg = Object.assign({}, DEFAULT_CFG);
+        saveConfig();
+        applyThemeAndStyles();
+        renderSheet();
+        showToast(t('toastReset'));
+      });
+      secS.appendChild(rstBtn);
+
+      secS.appendChild(el('div', 'ag-pm-row-sub', 'Built upon Obsidian Prism (RMvdesi, GPL-3.0) for Antigravity for Android (Yhoanes).'));
+      body.appendChild(secS);
+    }
+
+    sheet.appendChild(body);
+  }
+
+  function boot() {
+    mountDom();
+    applyThemeAndStyles();
+    installObservers();
+    idbGet('customWallpaper', function (val) {
+      if (val) {
+        customWpDataUrl = val;
+        applyWallpaper();
+      }
+    });
+    if (cfg.trMode !== 'off') {
+      setTimeout(scanThoughtBlocks, 1200);
+    }
+    if (getConfiguredUpdateRepo()) {
+      setTimeout(function () { checkCloudUpdate(true); }, 12000);
+    }
+  }
+
+  // Apply data attributes immediately before first paint to prevent flash
+  applyThemeAndStyles();
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot, { once: true });
+  } else {
+    boot();
+  }
+})();
