@@ -898,7 +898,7 @@
         }
       }
     }
-    ['ag-prism-m-fab', 'ag-prism-m-cat', 'ag-prism-m-slashbar', 'ag-prism-m-effort-bar', 'ag-prism-m-dsh-card'].forEach(function (id) {
+    ['ag-prism-m-fab', 'ag-prism-m-cat', 'ag-prism-m-slashbar', 'ag-prism-m-effort-bar'].forEach(function (id) {
       var el = document.getElementById(id);
       if (el) el.classList.toggle('ag-overlay-hidden', hasOverlay);
     });
@@ -1109,7 +1109,6 @@
     var card = document.querySelector('.surface-composer-card, .surface-composer');
     var eb = document.getElementById('ag-prism-m-effort-bar');
     var cat = document.getElementById('ag-prism-m-cat');
-    var dsh = document.getElementById('ag-prism-m-dsh-card');
     if (!card) return;
 
     // Attach ResizeObserver once per mounted composer element
@@ -1129,12 +1128,8 @@
     var vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 800;
     var bottomOffset = Math.max(0, Math.round(vh - rect.top));
 
-    var effortVisible = !!(eb && eb.classList.contains('visible'));
     if (eb) {
       eb.style.bottom = (bottomOffset + 8) + 'px';
-    }
-    if (dsh) {
-      dsh.style.bottom = (bottomOffset + (effortVisible ? 48 : 10)) + 'px';
     }
     if (cat) {
       if (rect.height > 155) {
@@ -1266,10 +1261,52 @@
     }
   }
 
-  var dshCardCollapsed = false;
+  var dshCardCollapsed = true;
   var dshUserToggled = false;
+  var wasGeneratingPrev = false;
   var lastDshSignature = '';
   var lastDshStats = { found: false, total: 0, thinks: 0, tools: 0, source: '' };
+
+  function mountDshCardInFlow(card) {
+    if (!card) return;
+    var userBubbles = document.querySelectorAll('[data-testid="user-input-step"], .agy-user-bubble');
+    var lastUser = userBubbles.length ? userBubbles[userBubbles.length - 1] : null;
+
+    // 1. Prefer the latest AI reply container belonging to the current turn (after last user bubble)
+    var agentNodes = document.querySelectorAll('[data-bubble-side="agent"], [data-testid="agent-message-bubble"], [data-testid="agent-response"], [data-testid="planner-response-text"]');
+    var targetReply = null;
+    for (var i = agentNodes.length - 1; i >= 0; i--) {
+      var cand = agentNodes[i];
+      if (cand.closest('#ag-prism-m-sheet, #ag-prism-m-dsh-card')) continue;
+      if (!lastUser || (lastUser.compareDocumentPosition(cand) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+        targetReply = cand.closest('[data-step-index]') || cand;
+        break;
+      }
+    }
+
+    if (targetReply && targetReply.parentNode) {
+      if (card.nextSibling !== targetReply) {
+        targetReply.parentNode.insertBefore(card, targetReply);
+      }
+      return;
+    }
+
+    // 2. Before reply container mounts (while running tools), mount right above Running block or at end of message list
+    var working = document.querySelector('[data-testid="feed-card-working-block"], .ag-pm-working-pad');
+    if (working && working.parentNode && !working.closest('#ag-prism-m-sheet')) {
+      if (card.nextSibling !== working) {
+        working.parentNode.insertBefore(card, working);
+      }
+      return;
+    }
+
+    var listHost = document.querySelector('[data-step-rows="true"]')
+      || document.querySelector('[data-testid="autoscroll-viewport"] > div')
+      || document.querySelector('main');
+    if (listHost && card.parentNode !== listHost) {
+      listHost.appendChild(card);
+    }
+  }
 
   function classifyToolKind(name) {
     var n = String(name || '').toLowerCase();
@@ -1401,6 +1438,7 @@
     var onHome = !!document.querySelector('.agy-home');
     if (cfg.liveThinkingBox === false || onHome) {
       card.classList.remove('visible');
+      document.documentElement.removeAttribute('data-ag-pm-dsh-active');
       return;
     }
     var generating = !!document.querySelector('[data-testid="input-cancel-button"]');
@@ -1417,13 +1455,23 @@
 
     if (!entries.length) {
       card.classList.remove('visible');
+      document.documentElement.removeAttribute('data-ag-pm-dsh-active');
       return;
     }
 
-    // Auto-expand when a new generating turn starts unless user manually collapsed it
-    if (generating && !dshUserToggled) dshCardCollapsed = false;
+    // Reset manual toggle on fresh generation start; auto-expand during generation, auto-fold when done
+    if (generating && !wasGeneratingPrev) {
+      dshUserToggled = false;
+      dshCardCollapsed = false;
+    } else if (!generating && wasGeneratingPrev && !dshUserToggled) {
+      dshCardCollapsed = true;
+    }
+    wasGeneratingPrev = generating;
 
-    var sig = (generating ? '1' : '0') + ':' + entries.length + ':' + (entries[entries.length - 1].text || entries[entries.length - 1].code || '').length;
+    mountDshCardInFlow(card);
+    document.documentElement.setAttribute('data-ag-pm-dsh-active', '1');
+
+    var sig = (generating ? '1' : '0') + ':' + (dshCardCollapsed ? 'c' : 'o') + ':' + entries.length + ':' + (entries[entries.length - 1].text || entries[entries.length - 1].code || '').length;
     card.classList.add('visible');
     card.classList.toggle('collapsed', dshCardCollapsed);
 
@@ -2885,6 +2933,7 @@
       var node = document.getElementById(id);
       if (node) node.remove();
     });
+    document.documentElement.removeAttribute('data-ag-pm-dsh-active');
     document.querySelectorAll('.ag-pm-code-fold-btn, .ag-pm-vial, .ag-pm-thought-dot, .ag-pm-step-badge, .ag-pm-drawer-effort, #ag-pm-eff-stealth').forEach(function (n) { n.remove(); });
     document.querySelectorAll('[data-ag-step-badged]').forEach(function (n) { delete n.dataset.agStepBadged; });
     document.querySelectorAll('[data-ag-pm-working-pill]').forEach(function (n) { n.removeAttribute('data-ag-pm-working-pill'); });
