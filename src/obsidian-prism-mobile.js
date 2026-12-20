@@ -32,6 +32,7 @@
     cjkTypo: true,
     compactMode: false,
     perfMode: 'quality',       // quality (desktop glass blur) | battery (no blur, 120Hz)
+    desktopEngine: true,       // Run full official desktop Obsidian Prism v1.1.1 engine
     ambient: '0.85',           // 0 | 0.35 | 0.7 | 0.85 | 1
     haptics: true,
     streamFade: true,
@@ -104,6 +105,9 @@
       pixelCatSub: '输入框上方迷你像素猫（点 5 下解锁彩蛋）',
       slashBar: '快捷指令浮条',
       slashBarSub: '一键输入 /compact、/plan、/btw 与顶底跳转',
+      desktopEngine: '完整桌面端引擎 (v1.1.1)',
+      desktopEngineSub: '运行原版 Prism 棱镜边框、Codex 对话流、毛玻璃、代码折叠与流式动效',
+      desktopEngineReady: '桌面端黑曜棱镜 v1.1.1 引擎已启动！',
       secSystem: '配置与系统',
       secHot: '插件实时热加载（免重装 APK）',
       hotModeBuiltin: '当前运行：APK 内置稳定版',
@@ -210,6 +214,9 @@
       pixelCatSub: 'Mini pixel cat above composer (tap 5x!)',
       slashBar: 'Quick Slash Bar',
       slashBarSub: '1-tap /compact, /plan, /btw & scroll',
+      desktopEngine: 'Full Desktop Engine (v1.1.1)',
+      desktopEngineSub: 'Official Prism rim canvas, Codex flow, inline diffs, code fold & motion',
+      desktopEngineReady: 'Desktop Obsidian Prism v1.1.1 engine active!',
       secSystem: 'Config & System',
       secHot: 'Live Plugin Hot-Reload (No APK Reinstall)',
       hotModeBuiltin: 'Active: Built-in APK bundle',
@@ -499,6 +506,11 @@
     return cfg.themePreset || 'obsidian';
   }
 
+  var syncingDesktop = false;
+  function getDesktopSyncPayload() {
+    return Object.assign({}, cfg, { resolvedPreset: resolveActivePreset() });
+  }
+
   function applyThemeAndStyles() {
     var html = document.documentElement;
     var preset = resolveActivePreset();
@@ -519,6 +531,12 @@
     } else if (preset === 'alabaster') {
       paletteAttr = 'obsidian';
       lightPresetAttr = 'alabaster';
+    }
+
+    if (!syncingDesktop && window.__AG_PRISM_DESKTOP_ACTIVE__ && typeof window.__AG_PRISM_SYNC_DESKTOP__ === 'function') {
+      syncingDesktop = true;
+      try { window.__AG_PRISM_SYNC_DESKTOP__(getDesktopSyncPayload()); } catch (e) {}
+      syncingDesktop = false;
     }
 
     html.setAttribute('data-ag-cs-style', '1');
@@ -788,7 +806,10 @@
           }
         }
       }
-      if (cfg.trMode !== 'off') {
+      if (cfg.desktopEngine !== false) {
+      activeTimers.push(setTimeout(function () { bootDesktopEngine(false); }, 180));
+    }
+    if (cfg.trMode !== 'off') {
         clearTimeout(scanTimer);
         scanTimer = setTimeout(scanThoughtBlocks, 650);
       }
@@ -1458,6 +1479,16 @@
     } else {
       var secE = el('div', 'ag-pm-section');
       secE.appendChild(el('div', 'ag-pm-sec-title', t('secExtras')));
+      secE.appendChild(makeToggleRow(t('desktopEngine'), t('desktopEngineSub'), cfg.desktopEngine !== false, function (v) {
+        cfg.desktopEngine = v; saveConfig();
+        if (v) {
+          bootDesktopEngine(true);
+        } else if (typeof window.__AG_PRISM_DESTROY_DESKTOP__ === 'function') {
+          window.__AG_PRISM_DESTROY_DESKTOP__();
+          applyThemeAndStyles();
+        }
+        renderSheet();
+      }));
       secE.appendChild(makeToggleRow(t('streamFade'), t('streamFadeSub'), cfg.streamFade, function (v) {
         cfg.streamFade = v; saveConfig(); renderSheet();
       }));
@@ -1629,7 +1660,89 @@
     sheet.appendChild(body);
   }
 
+  function fetchDesktopEngineCode() {
+    var hInfo = window.__AG_PRISM_HOT__ ? window.__AG_PRISM_HOT__.getInfo() : { mode: 'local', localUrl: 'http://127.0.0.1:18420' };
+    var urls = [];
+    if (hInfo.mode === 'local' || !getConfiguredUpdateRepo()) {
+      urls.push((hInfo.localUrl || 'http://127.0.0.1:18420').replace(/\/+$/, '') + '/obsidian-prism-desktop-engine.js?_t=' + Date.now());
+    }
+    var repo = getConfiguredUpdateRepo();
+    if (repo) {
+      urls.push('https://raw.githubusercontent.com/' + repo + '/main/src/obsidian-prism-desktop-engine.js?_t=' + Date.now());
+    }
+    var idx = 0;
+    function tryNext() {
+      if (idx >= urls.length) return Promise.reject(new Error('Desktop engine unavailable'));
+      var u = urls[idx++];
+      return fetch(u, { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.text();
+      }).then(function (txt) {
+        if (!txt || txt.indexOf('__AG_PRISM_BOOT_DESKTOP__') === -1) throw new Error('Invalid desktop bundle');
+        return txt;
+      }).catch(tryNext);
+    }
+    return tryNext();
+  }
+
+  function execAndBootDesktop(code, announce) {
+    try {
+      if (typeof window.__AG_PRISM_BOOT_DESKTOP__ !== 'function') {
+        (new Function(code + '\n//# sourceURL=obsidian-prism-desktop-engine.js'))();
+      }
+      if (typeof window.__AG_PRISM_BOOT_DESKTOP__ === 'function') {
+        window.__AG_PRISM_BOOT_DESKTOP__(getDesktopSyncPayload());
+        // Re-assert mobile OLED/Emerald/Wallpaper transparency layers on top
+        setTimeout(function () { applyThemeAndStyles(); }, 60);
+        if (announce) showToast(t('desktopEngineReady'));
+      }
+    } catch (err) {
+      console.warn('[ObsidianPrismMobile] Desktop engine boot failed:', err);
+    }
+  }
+
+  function bootDesktopEngine(forceFetch) {
+    if (cfg.desktopEngine === false) return;
+    if (!forceFetch && typeof window.__AG_PRISM_BOOT_DESKTOP__ === 'function') {
+      execAndBootDesktop('', false);
+      return;
+    }
+    if (!forceFetch) {
+      idbGet('desktop_engine_v1', function (cached) {
+        if (cached && typeof cached === 'string' && cached.length > 10000) {
+          execAndBootDesktop(cached, false);
+          // Background refresh if local server is up
+          var hInfo = window.__AG_PRISM_HOT__ ? window.__AG_PRISM_HOT__.getInfo() : null;
+          if (hInfo && hInfo.mode === 'local') {
+            fetchDesktopEngineCode().then(function (fresh) {
+              if (fresh !== cached) idbSet('desktop_engine_v1', fresh);
+            }).catch(function () {});
+          }
+        } else {
+          fetchDesktopEngineCode().then(function (code) {
+            idbSet('desktop_engine_v1', code);
+            execAndBootDesktop(code, true);
+          }).catch(function (e) {
+            console.warn('[ObsidianPrismMobile] Desktop engine fetch skipped:', e);
+          });
+        }
+      });
+    } else {
+      fetchDesktopEngineCode().then(function (code) {
+        idbSet('desktop_engine_v1', code);
+        delete window.__AG_PRISM_BOOT_DESKTOP__;
+        execAndBootDesktop(code, true);
+      }).catch(function (e) {
+        console.warn('[ObsidianPrismMobile] Desktop engine force fetch failed:', e);
+      });
+    }
+  }
+
   function teardown() {
+    if (typeof window.__AG_PRISM_DESTROY_DESKTOP__ === 'function') {
+      try { window.__AG_PRISM_DESTROY_DESKTOP__(); } catch (e) {}
+    }
+    delete window.__AG_PRISM_BOOT_DESKTOP__;
     clearTimeout(scanTimer);
     clearTimeout(toastTimer);
     clearTimeout(fabIdleTimer);
@@ -1669,6 +1782,9 @@
         applyWallpaper();
       }
     });
+    if (cfg.desktopEngine !== false) {
+      activeTimers.push(setTimeout(function () { bootDesktopEngine(false); }, 180));
+    }
     if (cfg.trMode !== 'off') {
       activeTimers.push(setTimeout(scanThoughtBlocks, 1200));
     }

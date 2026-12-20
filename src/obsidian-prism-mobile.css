@@ -367,6 +367,20 @@ html[data-ag-cs-style][data-ag-cs-sidebar="on"] .agy-sidebar-row[data-selected="
   box-shadow: inset 3px 0 0 var(--ag-cs-accent, #669DF6) !important;
 }
 
+/* Mobile Responsive Guards for Full Desktop Obsidian Prism Channels */
+@media (max-width: 720px) {
+  .ag-cs-inline-diff-box,
+  .ag-cs-home-panel {
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    box-sizing: border-box !important;
+  }
+  .ag-cs-home-panel {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+}
+
 /* --- 6. Lightweight Stream Ink Fade --- */
 @keyframes agPrismInkFadeIn {
   0%   { opacity: 0.18; transform: translateY(2px); }
