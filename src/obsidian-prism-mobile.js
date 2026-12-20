@@ -39,6 +39,7 @@
     pixelCat: false,
     slashBar: false,
     quickEffortBar: false,
+    liveThinkingBox: true,
     wpMode: 'off',             // off | nebula | aurora | sunset | crystal | custom
     wpOpacity: 65,             // 10..100
     wpBlur: 0,                 // 0..16
@@ -107,7 +108,9 @@
       slashBar: '快捷指令浮条',
       slashBarSub: '一键输入 /compact、/plan、/btw 与顶底跳转',
       quickEffortBar: '输入框快捷深度滑条',
-      quickEffortBarSub: '在输入框上方显示迷你「低 / 中 / 高」发光档位胶囊，单手秒切',
+      quickEffortBarSub: '在输入框上方显示极简发光「低 / 中 / 高」刻度滑条，单手秒切',
+      liveThinkingBox: '实时展开详细思考（类 DSH）',
+      liveThinkingBoxSub: '配合原生「外观→详细步骤」实时以限高液态磨砂框滚动展示思考过程',
       effLow: '低',
       effMed: '中',
       effHigh: '高',
@@ -223,7 +226,9 @@
       slashBar: 'Quick Slash Bar',
       slashBarSub: '1-tap /compact, /plan, /btw & scroll',
       quickEffortBar: 'Quick Effort Slider',
-      quickEffortBarSub: 'Compact glowing Low / Med / High pill above composer',
+      quickEffortBarSub: 'Ultra-slim glowing Low / Med / High slider above composer',
+      liveThinkingBox: 'Live Expandable Thinking Box (DSH)',
+      liveThinkingBoxSub: 'Auto-expand & scroll thinking inside a frosted glass box (requires native Verbose Steps)',
       effLow: 'Low',
       effMed: 'Med',
       effHigh: 'High',
@@ -569,6 +574,7 @@
     html.setAttribute('data-ag-cs-cjk', cfg.cjkTypo ? '1' : '0');
     html.setAttribute('data-ag-prism-perf', cfg.perfMode === 'battery' ? 'battery' : 'quality');
     html.setAttribute('data-ag-prism-compact', cfg.compactMode ? '1' : '0');
+    html.setAttribute('data-ag-prism-live-think', cfg.liveThinkingBox !== false ? '1' : '0');
     html.style.setProperty('--ag-ambient-mul', String(cfg.ambient || '0.85'));
 
     var scale = Math.max(85, Math.min(130, Number(cfg.fontScale) || 100)) / 100;
@@ -947,28 +953,61 @@
     }
   }
 
-  function enhanceWorkingBadges() {
-    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
-    var node;
-    while ((node = walker.nextNode())) {
-      var val = (node.nodeValue || '').trim();
-      if (!val || val.length > 14) continue;
-      if (!/^(工作中|Working)[.…]*$/i.test(val)) continue;
-      var el = node.parentElement;
-      if (!el || el.closest('#ag-prism-m-sheet, [data-ag-pm-working-pill="1"]')) continue;
-      // Climb at most 2 levels to find the compact pill/row containing spinner + text
-      var target = el;
-      for (var step = 0; step < 2; step++) {
-        var p = target.parentElement;
-        if (!p || p === document.body) break;
-        var rect = p.getBoundingClientRect();
-        if (rect.width > 0 && rect.width <= 220 && rect.height > 0 && rect.height <= 46) {
-          target = p;
-        } else {
-          break;
+  function suppressSoftKeyboard(durationMs) {
+    var ms = durationMs || 600;
+    try {
+      if (document.activeElement && typeof document.activeElement.blur === 'function') {
+        document.activeElement.blur();
+      }
+    } catch (e) {}
+    var inputs = document.querySelectorAll('textarea, input, [contenteditable="true"]');
+    var saved = [];
+    for (var i = 0; i < inputs.length; i++) {
+      var el = inputs[i];
+      saved.push({ el: el, im: el.getAttribute('inputmode') });
+      el.setAttribute('inputmode', 'none');
+    }
+    var guard = function (ev) {
+      var tgt = ev.target;
+      if (tgt && tgt.matches && tgt.matches('textarea, input, [contenteditable="true"]')) {
+        try { tgt.blur(); } catch (e) {}
+      }
+    };
+    document.addEventListener('focusin', guard, true);
+    setTimeout(function () {
+      document.removeEventListener('focusin', guard, true);
+      for (var j = 0; j < saved.length; j++) {
+        if (saved[j].im === null) saved[j].el.removeAttribute('inputmode');
+        else saved[j].el.setAttribute('inputmode', saved[j].im);
+      }
+    }, ms);
+  }
+
+  function syncLiveThinkingBox() {
+    if (cfg.liveThinkingBox === false) return;
+    var triggers = document.querySelectorAll('[data-testid="thinking-collapsible-trigger"]');
+    var generating = !!document.querySelector('[data-testid="input-cancel-button"]');
+    for (var i = 0; i < triggers.length; i++) {
+      var tr = triggers[i];
+      if (!tr.querySelector('.ag-pm-thought-dot')) {
+        var dot = document.createElement('span');
+        dot.className = 'ag-pm-thought-dot';
+        tr.insertBefore(dot, tr.firstChild);
+      }
+      // During active generation, auto-expand the latest thinking block once if collapsed
+      if (generating && i === triggers.length - 1 && tr.getAttribute('aria-expanded') === 'false' && tr.dataset.agAutoExp !== '1') {
+        tr.dataset.agAutoExp = '1';
+        try { tr.click(); } catch (e) {}
+      }
+    }
+    if (generating) {
+      var contents = document.querySelectorAll('[data-testid="thinking-collapsible-content"]');
+      if (contents.length) {
+        var last = contents[contents.length - 1];
+        if (last.scrollHeight - last.clientHeight > 4) {
+          last.scrollTop = last.scrollHeight;
         }
       }
-      target.setAttribute('data-ag-pm-working-pill', '1');
     }
   }
 
@@ -998,7 +1037,7 @@
     }
     var track = document.createElement('div');
     track.className = 'ag-pm-slider-track';
-    track.innerHTML = '<div class="ag-pm-slider-fill"></div><div class="ag-pm-slider-thumb"></div>';
+    track.innerHTML = '<span class="ag-pm-slider-node" data-pos="0"></span><span class="ag-pm-slider-node" data-pos="50"></span><span class="ag-pm-slider-node" data-pos="100"></span><div class="ag-pm-slider-fill"></div><div class="ag-pm-slider-thumb"></div>';
     container.appendChild(track);
 
     var ticks = document.createElement('div');
@@ -1013,7 +1052,9 @@
       btn.className = 'ag-pm-slider-tick';
       btn.dataset.effort = lv.id;
       btn.textContent = lv.label;
+      btn.addEventListener('pointerdown', function (ev) { ev.preventDefault(); ev.stopPropagation(); });
       btn.addEventListener('click', function (ev) {
+        ev.preventDefault();
         ev.stopPropagation();
         updateSliderVisual(container, lv.id);
         proxySwitchEffort(lv.id);
@@ -1035,6 +1076,7 @@
       return 'medium';
     }
     track.addEventListener('pointerdown', function (ev) {
+      ev.preventDefault();
       ev.stopPropagation();
       dragging = true;
       track.classList.add('dragging');
@@ -1092,6 +1134,7 @@
   }
 
   function proxySwitchEffort(targetLevel) {
+    suppressSoftKeyboard(650);
     var trig = document.querySelector('[data-testid="model-selector-trigger"]');
     if (!trig) {
       showToast(t('effNoMatch'));
@@ -1117,6 +1160,11 @@
         var st = document.getElementById('ag-pm-eff-stealth');
         if (st) st.remove();
         stealthEffortRunning = false;
+        try {
+          if (document.activeElement && typeof document.activeElement.blur === 'function') {
+            document.activeElement.blur();
+          }
+        } catch (e) {}
         syncQuickEffortBar();
       }, 40);
     }
@@ -1204,8 +1252,8 @@
       uiEnhanceRaf = 0;
       enhanceLongCodeBlocks();
       enhanceThinkingBars();
+      syncLiveThinkingBox();
       tagScrollButtons();
-      enhanceWorkingBadges();
       syncOverlayAvoidance();
       syncQuotaVial();
       syncGeneratingState();
@@ -1932,6 +1980,9 @@
       }));
       secE.appendChild(makeToggleRow(t('quickEffortBar'), t('quickEffortBarSub'), !!cfg.quickEffortBar, function (v) {
         cfg.quickEffortBar = v; saveConfig(); syncQuickEffortBar(); renderSheet();
+      }));
+      secE.appendChild(makeToggleRow(t('liveThinkingBox'), t('liveThinkingBoxSub'), cfg.liveThinkingBox !== false, function (v) {
+        cfg.liveThinkingBox = v; saveConfig(); applyThemeAndStyles(); renderSheet();
       }));
       body.appendChild(secE);
 

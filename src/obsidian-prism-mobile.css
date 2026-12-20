@@ -360,24 +360,10 @@ html[data-ag-cs-style][data-ag-cs-theme="light"][data-ag-prism-wp="1"]:not([data
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 14px -6px rgba(15, 23, 42, 0.10) !important;
 }
 
-/* Real Rendered "工作中" / "Working" Pill (JS-tagged [data-ag-pm-working-pill="1"] + feed-card-working-block) */
-html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is([data-ag-pm-working-pill="1"], [data-testid="feed-card-working-block"]) {
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  width: fit-content !important;
-  max-width: calc(100% - 16px) !important;
-  margin-left: 8px !important;
-  margin-right: auto !important;
-  gap: 6px !important;
-  background: rgba(10, 12, 20, 0.34) !important;
-  backdrop-filter: blur(14px) saturate(155%) !important;
-  -webkit-backdrop-filter: blur(14px) saturate(155%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  border-radius: 10px !important;
-  padding: 4px 12px !important;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.62) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 12px -4px rgba(0, 0, 0, 0.32) !important;
+/* Working Status: Preserve 100% Native Layout & Animation (No Width/Overflow/Flex Override, Zero Clipping or Jitter) */
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) [data-testid="feed-card-working-block"] {
+  padding-left: 6px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65) !important;
 }
 
 html[data-ag-cs-style][data-ag-prism-wp="1"]:not([data-ag-cs-palette="host"]) :is(
@@ -856,62 +842,88 @@ html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) .agy-send-button {
   box-shadow: 0 0 16px -2px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 60%, transparent) !important;
 }
 
-/* Separated Up / Down Scroll Buttons on Right Safe Edge (Zero Overlap) */
+/* Ultra-Minimal Floating Naked Scroll Arrows (No Box/Border/Bg, Raised Right Safe Zone, Low Idle Opacity) */
 html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) .agy-scroll-bottom {
   position: fixed !important;
-  right: 12px !important;
+  right: 10px !important;
   left: auto !important;
   top: auto !important;
-  bottom: calc(132px + env(safe-area-inset-bottom, 0px)) !important;
+  bottom: calc(230px + env(safe-area-inset-bottom, 0px)) !important;
   transform: none !important;
   z-index: 38 !important;
-  opacity: 0.68 !important;
-  background: rgba(14, 18, 28, 0.70) !important;
-  border: 1px solid rgba(255, 255, 255, 0.18) !important;
-  backdrop-filter: blur(16px) saturate(155%) !important;
-  -webkit-backdrop-filter: blur(16px) saturate(155%) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 6px 20px rgba(0, 0, 0, 0.44) !important;
+  width: 28px !important;
+  height: 28px !important;
+  opacity: 0.38 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  color: rgba(245, 247, 252, 0.92) !important;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.72));
+  transition: opacity 0.18s ease, transform 0.14s cubic-bezier(0.34, 1.4, 0.64, 1) !important;
 }
 
 html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) .agy-scroll-bottom[data-ag-scroll-dir="up"] {
-  bottom: calc(182px + env(safe-area-inset-bottom, 0px)) !important;
+  bottom: calc(268px + env(safe-area-inset-bottom, 0px)) !important;
 }
 
 html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) .agy-scroll-bottom[data-ag-scroll-dir="down"] {
-  bottom: calc(132px + env(safe-area-inset-bottom, 0px)) !important;
+  bottom: calc(230px + env(safe-area-inset-bottom, 0px)) !important;
 }
 
 html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) .agy-scroll-bottom:active {
-  opacity: 1 !important;
-  transform: scale(0.92) !important;
+  opacity: 0.96 !important;
+  transform: scale(0.88) !important;
 }
 
-/* 10. Phase-2: Ultra-Thin Portrait Thinking Accordion Bar */
+/* 10. DSH-Style Live Expandable Liquid-Glass Thinking Box */
 @keyframes agThoughtPulse {
   0%, 100% { opacity: 0.55; transform: scale(0.92); }
   50%      { opacity: 1;    transform: scale(1.12); }
 }
 
-.ag-pm-thought-bar {
+.ag-pm-thought-bar,
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) [data-testid="thinking-collapsible-trigger"] {
   display: inline-flex !important;
   align-items: center !important;
   gap: 7px !important;
   max-width: 100% !important;
-  padding: 5px 12px !important;
+  padding: 5px 11px !important;
   margin: 4px 0 !important;
-  border-radius: 11px !important;
-  background: rgba(12, 15, 24, 0.34) !important;
+  border-radius: 10px !important;
+  background: rgba(10, 13, 22, 0.24) !important;
   backdrop-filter: blur(14px) saturate(155%) !important;
   -webkit-backdrop-filter: blur(14px) saturate(155%) !important;
   border: 1px solid rgba(255, 255, 255, 0.10) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 14px -6px rgba(0, 0, 0, 0.36) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 12px -6px rgba(0, 0, 0, 0.32) !important;
   font-size: 12.5px !important;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.48) !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.52) !important;
   transition: transform 0.15s cubic-bezier(0.34, 1.4, 0.64, 1), background-color 0.2s ease !important;
 }
 
-.ag-pm-thought-bar:active {
+.ag-pm-thought-bar:active,
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) [data-testid="thinking-collapsible-trigger"]:active {
   transform: scale(0.97) !important;
+}
+
+html[data-ag-cs-style][data-ag-prism-live-think="1"]:not([data-ag-cs-palette="host"]) [data-testid="thinking-collapsible-content"] {
+  margin: 6px 0 8px !important;
+  padding: 9px 12px !important;
+  max-height: 200px !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 13px !important;
+  background: rgba(10, 13, 22, 0.22) !important;
+  backdrop-filter: blur(16px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(165%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  border-left: 2px solid color-mix(in srgb, var(--ag-cs-accent, #669DF6) 65%, rgba(255, 255, 255, 0.2)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 6px 18px -8px rgba(0, 0, 0, 0.34) !important;
+  font-size: 12.5px !important;
+  line-height: 1.56 !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.54) !important;
 }
 
 .ag-pm-thought-dot {
@@ -924,47 +936,22 @@ html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) .agy-scroll-bottom:activ
   animation: agThoughtPulse 2.4s ease-in-out infinite;
 }
 
-/* 11. Phase-2: Glowing Effort Slider (Mode A: Native Model Drawer + Mode B: Optional Quick Composer Pill) */
-html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is([data-testid="model-selector-effort-group-row"], [data-testid="model-selector-picker-effort-box"]) {
-  background: rgba(8, 10, 18, 0.56) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  border-radius: 14px !important;
-  padding: 4px !important;
-  gap: 4px !important;
-  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.45) !important;
-}
-
-html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is([data-testid="model-selector-effort-option"], [data-testid="model-selector-picker-effort-pill"]) {
-  border-radius: 10px !important;
-  transition: transform 0.15s cubic-bezier(0.34, 1.4, 0.64, 1), background-color 0.2s ease, box-shadow 0.2s ease !important;
-}
-
-html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is([data-testid="model-selector-effort-option"], [data-testid="model-selector-picker-effort-pill"]):is([aria-selected="true"], [data-state="on"], [data-selected="true"]) {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--ag-prism-cobalt, #4285F4) 72%, #1E293B), color-mix(in srgb, var(--ag-prism-iris, #9B72CB) 68%, #1E293B)) !important;
-  color: #FFFFFF !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 14px -2px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 68%, transparent) !important;
-}
-
-html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is([data-testid="model-selector-effort-option"], [data-testid="model-selector-picker-effort-pill"]):active {
-  transform: scale(0.94) !important;
-}
-
-/* 11. Interactive Draggable Glowing Effort Slider (Composer Floating + Model Drawer Top) */
+/* 11. Ultra-Slim Precision Minimal Effort Slider (28-32px Height, Subtle Accent Line & 13px Crystal Dot) */
 #ag-prism-m-effort-bar {
   position: fixed;
   left: 50%;
-  bottom: calc(118px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(114px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   z-index: 36;
   display: none;
-  width: min(236px, calc(100vw - 88px));
-  padding: 8px 14px 6px;
-  border-radius: 16px;
-  background: rgba(10, 13, 22, 0.56);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 24px -6px rgba(0, 0, 0, 0.48);
+  width: min(204px, calc(100vw - 110px));
+  padding: 4px 12px 3px;
+  border-radius: 999px;
+  background: rgba(10, 13, 22, 0.28);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 14px -6px rgba(0, 0, 0, 0.36);
   transition: opacity 0.2s ease, transform 0.2s ease;
   touch-action: none;
   user-select: none;
@@ -978,16 +965,16 @@ html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is([data-testid="model-
 #ag-prism-m-effort-bar.ag-overlay-hidden {
   opacity: 0 !important;
   pointer-events: none !important;
-  transform: translateX(-50%) scale(0.88) !important;
+  transform: translateX(-50%) scale(0.90) !important;
 }
 
 .ag-pm-drawer-effort {
-  margin: 8px 10px 6px;
-  padding: 10px 14px 8px;
-  border-radius: 14px;
-  background: rgba(12, 16, 28, 0.62);
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  margin: 6px 10px 4px;
+  padding: 6px 12px 5px;
+  border-radius: 12px;
+  background: rgba(10, 13, 22, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
   touch-action: none;
   user-select: none;
 }
@@ -996,21 +983,36 @@ html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is([data-testid="model-
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 8px;
-  font-size: 11.5px;
+  margin-bottom: 4px;
+  font-size: 11px;
   font-weight: 600;
-  color: rgba(242, 244, 248, 0.78);
+  color: rgba(242, 244, 248, 0.72);
 }
 
 .ag-pm-slider-track {
   position: relative;
-  height: 6px;
+  height: 2.5px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
+  background: rgba(255, 255, 255, 0.18);
   cursor: pointer;
-  margin: 6px 6px 8px;
+  margin: 7px 6px 4px;
 }
+
+.ag-pm-slider-node {
+  position: absolute;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(255, 255, 255, 0.34);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.ag-pm-slider-node[data-pos="0"] { left: 0%; }
+.ag-pm-slider-node[data-pos="50"] { left: 50%; }
+.ag-pm-slider-node[data-pos="100"] { left: 100%; }
 
 .ag-pm-slider-fill {
   position: absolute;
@@ -1019,10 +1021,11 @@ html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is([data-testid="model-
   bottom: 0;
   width: var(--ag-eff-pct, 50%);
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--ag-prism-cobalt, #4285F4), var(--ag-prism-iris, #9B72CB), var(--ag-prism-coral, #EA4335), var(--ag-prism-amber, #FBBC04));
-  box-shadow: 0 0 12px -1px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 72%, transparent);
-  transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ag-cs-accent, #669DF6) 72%, rgba(255, 255, 255, 0.45)), var(--ag-cs-accent, #669DF6));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 65%, transparent);
+  transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
+  z-index: 2;
 }
 
 .ag-pm-slider-track.dragging .ag-pm-slider-fill,
@@ -1034,42 +1037,45 @@ html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is([data-testid="model-
   position: absolute;
   top: 50%;
   left: var(--ag-eff-pct, 50%);
-  width: 18px;
-  height: 18px;
+  width: 13px;
+  height: 13px;
   border-radius: 50%;
   transform: translate(-50%, -50%);
-  background: radial-gradient(circle at 35% 30%, #FFFFFF 0%, #DCEBFF 62%, var(--ag-cs-accent, #669DF6) 100%);
-  border: 1.5px solid rgba(255, 255, 255, 0.92);
-  box-shadow: 0 0 14px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 85%, transparent), 0 2px 6px rgba(0, 0, 0, 0.45);
-  transition: left 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.15s ease;
+  background: radial-gradient(circle at 35% 30%, #FFFFFF 0%, rgba(235, 245, 255, 0.92) 65%, color-mix(in srgb, var(--ag-cs-accent, #669DF6) 75%, #FFFFFF) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 72%, transparent), 0 1px 4px rgba(0, 0, 0, 0.4);
+  transition: left 0.2s cubic-bezier(0.22, 1, 0.36, 1), transform 0.14s cubic-bezier(0.34, 1.4, 0.64, 1);
   pointer-events: none;
+  z-index: 3;
 }
 
 .ag-pm-slider-track.dragging .ag-pm-slider-thumb {
-  transform: translate(-50%, -50%) scale(1.18);
+  transform: translate(-50%, -50%) scale(1.22);
 }
 
 .ag-pm-slider-ticks {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 2px;
+  margin-top: 1px;
 }
 
 .ag-pm-slider-tick {
   border: 0;
   background: transparent;
-  padding: 2px 6px;
-  font-size: 11px;
+  padding: 0 4px;
+  font-size: 10.5px;
   font-weight: 600;
-  color: rgba(242, 244, 248, 0.58);
+  line-height: 1.2;
+  color: rgba(242, 244, 248, 0.56);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
   cursor: pointer;
-  transition: color 0.18s ease, transform 0.14s ease;
+  transition: color 0.16s ease, transform 0.14s ease;
 }
 
 .ag-pm-slider-tick.active {
   color: #FFFFFF;
-  text-shadow: 0 0 10px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 85%, transparent);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 80%, transparent);
 }
 
 .ag-pm-slider-tick:active {
@@ -1623,21 +1629,21 @@ html[data-ag-cs-theme="light"] #ag-prism-m-sheet {
   word-break: break-word;
 }
 
-/* --- 10. Mini Pixel Cat Companion (Safe Right-Bottom Slot above Scroll Pill, Auto-Hides on Home/Overlay) --- */
+/* --- 10. Mini Pixel Cat Companion (Right-Bottom Safe Slot at 136px, Far Below 230px/268px Scroll Arrows) --- */
 #ag-prism-m-cat {
   position: fixed;
-  right: 10px;
-  bottom: calc(194px + env(safe-area-inset-bottom, 0px));
+  right: 12px;
+  bottom: calc(136px + env(safe-area-inset-bottom, 0px));
   z-index: 2147482900;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   display: none;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   user-select: none;
   touch-action: none;
-  opacity: 0.88;
+  opacity: 0.86;
   transition: opacity 0.22s ease, transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
   filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.38));
 }
