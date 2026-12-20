@@ -360,9 +360,9 @@ html[data-ag-cs-style][data-ag-cs-theme="light"][data-ag-prism-wp="1"]:not([data
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 14px -6px rgba(15, 23, 42, 0.10) !important;
 }
 
-/* Working Status: Preserve 100% Native Layout & Animation (No Width/Overflow/Flex Override, Zero Clipping or Jitter) */
-html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) [data-testid="feed-card-working-block"] {
-  padding-left: 6px;
+/* Working Status: Gentle Safe Left Padding + Text Shadow ONLY (Zero Width/Overflow/Display/Animation Override) */
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is([data-testid="feed-card-working-block"], .ag-pm-working-pad) {
+  padding-left: 14px !important;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65) !important;
 }
 
@@ -665,9 +665,40 @@ html[data-ag-cs-style] :is(.agy-composer-footer, [data-testid="input-box-bottom-
   padding-right: 6px !important;
 }
 
-html[data-ag-cs-style] [data-testid="model-selector-trigger"] {
+/* Lock Model Selector Trigger to Persistent Liquid Glass across ALL States (No Black Flash on Focus/Blur/Typing) */
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) [data-testid="model-selector-trigger"],
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) [data-testid="model-selector-trigger"]:hover,
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) [data-testid="model-selector-trigger"]:focus,
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) [data-testid="model-selector-trigger"]:focus-visible,
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) [data-testid="model-selector-trigger"]:active,
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) [data-testid="model-selector-trigger"][aria-expanded="true"],
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) [data-testid="model-selector-trigger"][data-state="open"],
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) [data-testid="model-selector-trigger"][data-popup-open] {
   max-width: 56vw !important;
   flex-shrink: 1 !important;
+  border-radius: 999px !important;
+  background: rgba(10, 13, 22, 0.24) !important;
+  background-color: rgba(10, 13, 22, 0.24) !important;
+  backdrop-filter: blur(18px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 12px -4px rgba(0, 0, 0, 0.30) !important;
+  outline: none !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45) !important;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.14s cubic-bezier(0.34, 1.4, 0.64, 1) !important;
+}
+
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) [data-testid="model-selector-trigger"]:is(:active, [aria-expanded="true"], [data-state="open"], [data-popup-open]) {
+  border-color: color-mix(in srgb, var(--ag-cs-accent, #669DF6) 62%, rgba(255, 255, 255, 0.35)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 0 12px -2px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 55%, transparent) !important;
+}
+
+html[data-ag-cs-style][data-ag-cs-theme="light"]:not([data-ag-cs-palette="host"]) [data-testid="model-selector-trigger"],
+html[data-ag-cs-style][data-ag-cs-theme="light"]:not([data-ag-cs-palette="host"]) [data-testid="model-selector-trigger"]:is(:hover, :focus, :active, [aria-expanded="true"], [data-state="open"]) {
+  background: rgba(255, 255, 255, 0.62) !important;
+  background-color: rgba(255, 255, 255, 0.62) !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+  text-shadow: none !important;
 }
 
 /* 7. Code Blocks: Deep Frosted Obsidian Glass + Sticky Language Bar + Fold Toggle */
@@ -936,7 +967,17 @@ html[data-ag-cs-style][data-ag-prism-live-think="1"]:not([data-ag-cs-palette="ho
   animation: agThoughtPulse 2.4s ease-in-out infinite;
 }
 
-/* 11. Ultra-Slim Precision Minimal Effort Slider (28-32px Height, Subtle Accent Line & 13px Crystal Dot) */
+/* 11. Cosmic Starry Purple Capsule Effort Slider (Single-Line Compact above Composer + Liquid Glass Mini Card in Model Drawer) */
+@keyframes agStarTwinkleA {
+  0%, 100% { opacity: 0.45; }
+  50%      { opacity: 0.98; }
+}
+
+@keyframes agStarTwinkleB {
+  0%, 100% { opacity: 0.92; }
+  50%      { opacity: 0.35; }
+}
+
 #ag-prism-m-effort-bar {
   position: fixed;
   left: 50%;
@@ -944,21 +985,22 @@ html[data-ag-cs-style][data-ag-prism-live-think="1"]:not([data-ag-cs-palette="ho
   transform: translateX(-50%);
   z-index: 36;
   display: none;
-  width: min(204px, calc(100vw - 110px));
-  padding: 4px 12px 3px;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 5px;
   border-radius: 999px;
-  background: rgba(10, 13, 22, 0.28);
-  backdrop-filter: blur(16px) saturate(160%);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.10);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 14px -6px rgba(0, 0, 0, 0.36);
+  background: rgba(12, 11, 24, 0.42);
+  backdrop-filter: blur(18px) saturate(175%);
+  -webkit-backdrop-filter: blur(18px) saturate(175%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 20px -6px rgba(0, 0, 0, 0.48);
   transition: opacity 0.2s ease, transform 0.2s ease;
   touch-action: none;
   user-select: none;
 }
 
 #ag-prism-m-effort-bar.visible {
-  display: block;
+  display: inline-flex;
 }
 
 #ag-prism-m-effort-bar.ag-kb-hidden,
@@ -968,105 +1010,175 @@ html[data-ag-cs-style][data-ag-prism-live-think="1"]:not([data-ag-cs-palette="ho
   transform: translateX(-50%) scale(0.90) !important;
 }
 
+#ag-prism-m-effort-bar .ag-pm-star-track {
+  width: 156px;
+}
+
+.ag-pm-effort-badge {
+  font-size: 11px;
+  font-weight: 700;
+  color: #EDE9FE;
+  letter-spacing: 0.02em;
+  min-width: 16px;
+  text-align: center;
+  text-shadow: 0 0 8px rgba(167, 139, 250, 0.72);
+  pointer-events: none;
+}
+
+/* Model Drawer Top: Liquid Glass Mini Card (Inspired by Cosmic Purple Reference Card) */
 .ag-pm-drawer-effort {
-  margin: 6px 10px 4px;
-  padding: 6px 12px 5px;
-  border-radius: 12px;
-  background: rgba(10, 13, 22, 0.34);
-  border: 1px solid rgba(255, 255, 255, 0.10);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  margin: 8px 10px 6px;
+  padding: 10px 12px 10px;
+  border-radius: 16px;
+  background: rgba(18, 16, 34, 0.42);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 8px 22px -8px rgba(0, 0, 0, 0.45);
   touch-action: none;
   user-select: none;
 }
 
-.ag-pm-slider-head {
+.ag-pm-drawer-card-top {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  margin-bottom: 4px;
-  font-size: 11px;
-  font-weight: 600;
-  color: rgba(242, 244, 248, 0.72);
-}
-
-.ag-pm-slider-track {
+  justify-content: center;
   position: relative;
-  height: 2.5px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.18);
-  cursor: pointer;
-  margin: 7px 6px 4px;
+  margin-bottom: 9px;
 }
 
-.ag-pm-slider-node {
+.ag-pm-drawer-bolt {
   position: absolute;
-  top: 50%;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-  background: rgba(255, 255, 255, 0.34);
-  pointer-events: none;
-  z-index: 1;
+  left: 2px;
+  top: 0;
+  width: 15px;
+  height: 15px;
+  color: #A78BFA;
+  filter: drop-shadow(0 0 6px rgba(139, 92, 246, 0.7));
 }
 
-.ag-pm-slider-node[data-pos="0"] { left: 0%; }
-.ag-pm-slider-node[data-pos="50"] { left: 50%; }
-.ag-pm-slider-node[data-pos="100"] { left: 100%; }
+.ag-pm-drawer-titles {
+  text-align: center;
+  line-height: 1.25;
+}
 
-.ag-pm-slider-fill {
+.ag-pm-drawer-level {
+  font-size: 13px;
+  font-weight: 700;
+  color: #C4B5FD;
+  text-shadow: 0 0 10px rgba(139, 92, 246, 0.55);
+}
+
+.ag-pm-drawer-model {
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(242, 244, 248, 0.72);
+  margin-top: 1px;
+}
+
+/* Cosmic Purple Capsule Track */
+.ag-pm-star-track {
+  position: relative;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(24, 18, 44, 0.72);
+  border: 1px solid rgba(196, 181, 253, 0.22);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.ag-pm-star-fill {
   position: absolute;
   left: 0;
   top: 0;
   bottom: 0;
-  width: var(--ag-eff-pct, 50%);
+  width: calc(24px + (100% - 24px) * var(--ag-eff-ratio, 0.5));
   border-radius: 999px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--ag-cs-accent, #669DF6) 72%, rgba(255, 255, 255, 0.45)), var(--ag-cs-accent, #669DF6));
-  box-shadow: 0 0 8px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 65%, transparent);
-  transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  background: linear-gradient(90deg, #3B1A78 0%, #5B21B6 48%, #7C3AED 85%, #9333EA 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 0 14px rgba(124, 58, 237, 0.55);
+  transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
-  z-index: 2;
+  overflow: hidden;
 }
 
-.ag-pm-slider-track.dragging .ag-pm-slider-fill,
-.ag-pm-slider-track.dragging .ag-pm-slider-thumb {
+/* Twinkling Star Specks Inside the Cosmic Purple Capsule */
+.ag-pm-star-fill::before,
+.ag-pm-star-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.ag-pm-star-fill::before {
+  background-image:
+    radial-gradient(1.3px 1.3px at 14% 34%, #FFFFFF 95%, transparent),
+    radial-gradient(1px 1px at 26% 68%, #E9D5FF 95%, transparent),
+    radial-gradient(1.5px 1.5px at 42% 30%, #FFFFFF 95%, transparent),
+    radial-gradient(1px 1px at 58% 72%, #DDD6FE 95%, transparent),
+    radial-gradient(1.4px 1.4px at 74% 38%, #FFFFFF 95%, transparent),
+    radial-gradient(1.1px 1.1px at 86% 64%, #F5D0FE 95%, transparent);
+  animation: agStarTwinkleA 2.8s ease-in-out infinite;
+}
+
+.ag-pm-star-fill::after {
+  background-image:
+    radial-gradient(1px 1px at 19% 62%, #DDD6FE 95%, transparent),
+    radial-gradient(1.4px 1.4px at 35% 44%, #FFFFFF 95%, transparent),
+    radial-gradient(1px 1px at 50% 28%, #E9D5FF 95%, transparent),
+    radial-gradient(1.3px 1.3px at 66% 58%, #FFFFFF 95%, transparent),
+    radial-gradient(1px 1px at 80% 26%, #F3E8FF 95%, transparent);
+  animation: agStarTwinkleB 3.4s ease-in-out infinite;
+}
+
+.ag-pm-star-track.dragging .ag-pm-star-fill,
+.ag-pm-star-track.dragging .ag-pm-star-thumb {
   transition: none !important;
 }
 
-.ag-pm-slider-thumb {
+/* Bright White Crystal Circular Thumb with Purple Effort Glyph */
+.ag-pm-star-thumb {
   position: absolute;
-  top: 50%;
-  left: var(--ag-eff-pct, 50%);
-  width: 13px;
-  height: 13px;
+  top: 2px;
+  left: calc(2px + (100% - 24px) * var(--ag-eff-ratio, 0.5));
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  transform: translate(-50%, -50%);
-  background: radial-gradient(circle at 35% 30%, #FFFFFF 0%, rgba(235, 245, 255, 0.92) 65%, color-mix(in srgb, var(--ag-cs-accent, #669DF6) 75%, #FFFFFF) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.95);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 72%, transparent), 0 1px 4px rgba(0, 0, 0, 0.4);
-  transition: left 0.2s cubic-bezier(0.22, 1, 0.36, 1), transform 0.14s cubic-bezier(0.34, 1.4, 0.64, 1);
+  background: radial-gradient(circle at 35% 28%, #FFFFFF 0%, #F3F0FF 78%, #E9E2FF 100%);
+  color: #5B21B6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.42), 0 0 10px rgba(196, 181, 253, 0.65);
+  transition: left 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.14s cubic-bezier(0.34, 1.4, 0.64, 1);
   pointer-events: none;
   z-index: 3;
 }
 
-.ag-pm-slider-track.dragging .ag-pm-slider-thumb {
-  transform: translate(-50%, -50%) scale(1.22);
+.ag-pm-star-thumb svg {
+  width: 12px;
+  height: 12px;
 }
 
-.ag-pm-slider-ticks {
+.ag-pm-star-track.dragging .ag-pm-star-thumb {
+  transform: scale(1.12);
+}
+
+.ag-pm-drawer-ticks {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 1px;
+  margin-top: 5px;
+  padding: 0 4px;
 }
 
 .ag-pm-slider-tick {
   border: 0;
   background: transparent;
-  padding: 0 4px;
+  padding: 1px 6px;
   font-size: 10.5px;
   font-weight: 600;
-  line-height: 1.2;
   color: rgba(242, 244, 248, 0.56);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
   cursor: pointer;
@@ -1074,8 +1186,8 @@ html[data-ag-cs-style][data-ag-prism-live-think="1"]:not([data-ag-cs-palette="ho
 }
 
 .ag-pm-slider-tick.active {
-  color: #FFFFFF;
-  text-shadow: 0 0 8px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 80%, transparent);
+  color: #E9D5FF;
+  text-shadow: 0 0 8px rgba(167, 139, 250, 0.85);
 }
 
 .ag-pm-slider-tick:active {

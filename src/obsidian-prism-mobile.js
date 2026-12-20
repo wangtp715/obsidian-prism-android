@@ -109,8 +109,8 @@
       slashBarSub: '一键输入 /compact、/plan、/btw 与顶底跳转',
       quickEffortBar: '输入框快捷深度滑条',
       quickEffortBarSub: '在输入框上方显示极简发光「低 / 中 / 高」刻度滑条，单手秒切',
-      liveThinkingBox: '实时展开详细思考（类 DSH）',
-      liveThinkingBoxSub: '配合原生「外观→详细步骤」实时以限高液态磨砂框滚动展示思考过程',
+      liveThinkingBox: '详细思考步骤总开关（类 DSH）',
+      liveThinkingBoxSub: '插件自动接管开启底层 verboseConversationSteps，实时以限高磨砂框展示思考过程',
       effLow: '低',
       effMed: '中',
       effHigh: '高',
@@ -227,8 +227,8 @@
       slashBarSub: '1-tap /compact, /plan, /btw & scroll',
       quickEffortBar: 'Quick Effort Slider',
       quickEffortBarSub: 'Ultra-slim glowing Low / Med / High slider above composer',
-      liveThinkingBox: 'Live Expandable Thinking Box (DSH)',
-      liveThinkingBoxSub: 'Auto-expand & scroll thinking inside a frosted glass box (requires native Verbose Steps)',
+      liveThinkingBox: 'Verbose Thinking Master Toggle (DSH)',
+      liveThinkingBoxSub: 'Automatically forces native verboseConversationSteps ON & renders live glass thinking box',
       effLow: 'Low',
       effMed: 'Med',
       effHigh: 'High',
@@ -1011,57 +1011,157 @@
     }
   }
 
+  var cachedPrefStore = null;
+  function findNativePrefStore() {
+    if (cachedPrefStore) return cachedPrefStore;
+    try {
+      var rootEl = document.getElementById('root') || document.body;
+      var keys = Object.keys(rootEl);
+      var fiber = null;
+      for (var i = 0; i < keys.length; i++) {
+        if (keys[i].indexOf('__reactContainer$') === 0 || keys[i].indexOf('__reactFiber$') === 0) {
+          var v = rootEl[keys[i]];
+          fiber = v && v.current ? v.current : v;
+          break;
+        }
+      }
+      if (!fiber) return null;
+      var q = [fiber];
+      var visited = 0;
+      while (q.length && visited < 700) {
+        var cur = q.shift();
+        visited++;
+        var val = cur.memoizedProps && cur.memoizedProps.value;
+        if (val && typeof val === 'object' && typeof val.getState === 'function') {
+          try {
+            var st = val.getState();
+            if (st && typeof st.getPrefValue === 'function' && typeof st.setPrefValue === 'function') {
+              cachedPrefStore = val;
+              return val;
+            }
+          } catch (e) {}
+        }
+        if (cur.child) q.push(cur.child);
+        if (cur.sibling) q.push(cur.sibling);
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function applyNativeVerboseThinking(enabled) {
+    try {
+      var store = findNativePrefStore();
+      if (!store) return false;
+      var st = store.getState();
+      var cur = st.getPrefValue('verboseConversationSteps');
+      if (Boolean(cur) !== Boolean(enabled)) {
+        st.setPrefValue('verboseConversationSteps', Boolean(enabled));
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function padWorkingTextSafely() {
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+    var node;
+    while ((node = walker.nextNode())) {
+      var txt = (node.nodeValue || '').trim();
+      if (!txt || txt.length > 12) continue;
+      if (!/^(工作中|Working)[.…]*$/i.test(txt)) continue;
+      var el = node.parentElement;
+      if (!el || el.closest('#ag-prism-m-sheet, .ag-pm-working-pad')) continue;
+      var outer = el.closest('[data-step-index]') || el.parentElement || el;
+      if (outer && outer !== document.body) {
+        outer.classList.add('ag-pm-working-pad');
+      }
+    }
+  }
+
+  var EFFORT_GLYPHS = {
+    low: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4.5 13.5h6.5L10 22l9.5-11.5H13V2z"/></svg>',
+    medium: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6L12 2z"/></svg>',
+    high: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z"/></svg>'
+  };
+
   function updateSliderVisual(rootEl, level, customPct) {
     if (!rootEl) return;
     var pct = typeof customPct === 'number' ? Math.max(0, Math.min(100, customPct)) : (EFFORT_PCT[level] !== undefined ? EFFORT_PCT[level] : 50);
-    var track = rootEl.querySelector('.ag-pm-slider-track');
-    if (track) track.style.setProperty('--ag-eff-pct', pct + '%');
+    var ratio = (pct / 100).toFixed(4);
+    var track = rootEl.querySelector('.ag-pm-star-track');
+    if (track) track.style.setProperty('--ag-eff-ratio', ratio);
+    var thumb = rootEl.querySelector('.ag-pm-star-thumb');
+    if (thumb) thumb.innerHTML = EFFORT_GLYPHS[level] || EFFORT_GLYPHS.medium;
+    var badge = rootEl.querySelector('.ag-pm-effort-badge');
+    var map = { low: t('effLow'), medium: t('effMed'), high: t('effHigh') };
+    if (badge) badge.textContent = map[level] || t('effMed');
     var ticks = rootEl.querySelectorAll('.ag-pm-slider-tick');
     for (var i = 0; i < ticks.length; i++) {
       ticks[i].classList.toggle('active', ticks[i].dataset.effort === level);
     }
-    var curLbl = rootEl.querySelector('.ag-pm-slider-cur');
-    if (curLbl) {
-      var map = { low: t('effLow'), medium: t('effMed'), high: t('effHigh') };
-      curLbl.textContent = map[level] || t('effMed');
+    var lvlEl = rootEl.querySelector('.ag-pm-drawer-level');
+    if (lvlEl) {
+      var fullMap = getLang() === 'zh-CN'
+        ? { low: '轻量 · 低深度', medium: '均衡 · 中深度', high: '深度 · 高思考' }
+        : { low: 'Fast · Low', medium: 'Balanced · Medium', high: 'Persistent · High' };
+      lvlEl.textContent = fullMap[level] || fullMap.medium;
+    }
+    var mdlEl = rootEl.querySelector('.ag-pm-drawer-model');
+    if (mdlEl) {
+      var trig = document.querySelector('[data-testid="model-selector-trigger"]');
+      var mName = trig ? extractBaseModelName(trig.textContent) : '';
+      mdlEl.textContent = (mName ? mName.replace(/\b\w/g, function (c) { return c.toUpperCase(); }) : 'Model') + ' ›';
     }
   }
 
-  function buildInteractiveEffortSlider(container, withHeader) {
+  function buildInteractiveEffortSlider(container, isDrawerCard) {
     container.innerHTML = '';
-    if (withHeader) {
-      var head = document.createElement('div');
-      head.className = 'ag-pm-slider-head';
-      head.innerHTML = '<span>' + (getLang() === 'zh-CN' ? '思考深度' : 'Thinking Effort') + '</span><span class="ag-pm-slider-cur">' + t('effMed') + '</span>';
-      container.appendChild(head);
+    if (isDrawerCard) {
+      var top = document.createElement('div');
+      top.className = 'ag-pm-drawer-card-top';
+      top.innerHTML = '<span class="ag-pm-drawer-bolt">' + EFFORT_GLYPHS.low + '</span>'
+        + '<div class="ag-pm-drawer-titles">'
+        + '<div class="ag-pm-drawer-level"></div>'
+        + '<div class="ag-pm-drawer-model"></div>'
+        + '</div>';
+      container.appendChild(top);
     }
+
     var track = document.createElement('div');
-    track.className = 'ag-pm-slider-track';
-    track.innerHTML = '<span class="ag-pm-slider-node" data-pos="0"></span><span class="ag-pm-slider-node" data-pos="50"></span><span class="ag-pm-slider-node" data-pos="100"></span><div class="ag-pm-slider-fill"></div><div class="ag-pm-slider-thumb"></div>';
+    track.className = 'ag-pm-star-track';
+    track.innerHTML = '<div class="ag-pm-star-fill"></div><div class="ag-pm-star-thumb">' + EFFORT_GLYPHS.medium + '</div>';
     container.appendChild(track);
 
-    var ticks = document.createElement('div');
-    ticks.className = 'ag-pm-slider-ticks';
-    [
-      { id: 'low', label: t('effLow') },
-      { id: 'medium', label: t('effMed') },
-      { id: 'high', label: t('effHigh') }
-    ].forEach(function (lv) {
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'ag-pm-slider-tick';
-      btn.dataset.effort = lv.id;
-      btn.textContent = lv.label;
-      btn.addEventListener('pointerdown', function (ev) { ev.preventDefault(); ev.stopPropagation(); });
-      btn.addEventListener('click', function (ev) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        updateSliderVisual(container, lv.id);
-        proxySwitchEffort(lv.id);
+    if (!isDrawerCard) {
+      var badge = document.createElement('span');
+      badge.className = 'ag-pm-effort-badge';
+      badge.textContent = t('effMed');
+      container.appendChild(badge);
+    } else {
+      var ticks = document.createElement('div');
+      ticks.className = 'ag-pm-drawer-ticks';
+      [
+        { id: 'low', label: t('effLow') },
+        { id: 'medium', label: t('effMed') },
+        { id: 'high', label: t('effHigh') }
+      ].forEach(function (lv) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ag-pm-slider-tick';
+        btn.dataset.effort = lv.id;
+        btn.textContent = lv.label;
+        btn.addEventListener('pointerdown', function (ev) { ev.preventDefault(); ev.stopPropagation(); });
+        btn.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          updateSliderVisual(container, lv.id);
+          proxySwitchEffort(lv.id);
+        });
+        ticks.appendChild(btn);
       });
-      ticks.appendChild(btn);
-    });
-    container.appendChild(ticks);
+      container.appendChild(ticks);
+    }
 
     var dragging = false;
     var lastPct = 50;
@@ -1254,6 +1354,7 @@
       enhanceThinkingBars();
       syncLiveThinkingBox();
       tagScrollButtons();
+      padWorkingTextSafely();
       syncOverlayAvoidance();
       syncQuotaVial();
       syncGeneratingState();
@@ -1982,7 +2083,7 @@
         cfg.quickEffortBar = v; saveConfig(); syncQuickEffortBar(); renderSheet();
       }));
       secE.appendChild(makeToggleRow(t('liveThinkingBox'), t('liveThinkingBoxSub'), cfg.liveThinkingBox !== false, function (v) {
-        cfg.liveThinkingBox = v; saveConfig(); applyThemeAndStyles(); renderSheet();
+        cfg.liveThinkingBox = v; saveConfig(); applyNativeVerboseThinking(v); applyThemeAndStyles(); renderSheet();
       }));
       body.appendChild(secE);
 
@@ -2289,6 +2390,11 @@
         applyWallpaper();
       }
     });
+    if (cfg.liveThinkingBox !== false) {
+      applyNativeVerboseThinking(true);
+      activeTimers.push(setTimeout(function () { applyNativeVerboseThinking(true); }, 900));
+      activeTimers.push(setTimeout(function () { applyNativeVerboseThinking(true); }, 2600));
+    }
     if (cfg.desktopEngine === true) {
       activeTimers.push(setTimeout(function () { bootDesktopEngine(false); }, 180));
     }
