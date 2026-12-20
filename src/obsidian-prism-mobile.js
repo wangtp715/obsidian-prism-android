@@ -898,7 +898,7 @@
         }
       }
     }
-    ['ag-prism-m-fab', 'ag-prism-m-cat', 'ag-prism-m-slashbar', 'ag-prism-m-effort-bar'].forEach(function (id) {
+    ['ag-prism-m-fab', 'ag-prism-m-cat', 'ag-prism-m-slashbar', 'ag-prism-m-effort-bar', 'ag-prism-m-dsh-card'].forEach(function (id) {
       var el = document.getElementById(id);
       if (el) el.classList.toggle('ag-overlay-hidden', hasOverlay);
     });
@@ -1109,6 +1109,7 @@
     var card = document.querySelector('.surface-composer-card, .surface-composer');
     var eb = document.getElementById('ag-prism-m-effort-bar');
     var cat = document.getElementById('ag-prism-m-cat');
+    var dsh = document.getElementById('ag-prism-m-dsh-card');
     if (!card) return;
 
     // Attach ResizeObserver once per mounted composer element
@@ -1128,8 +1129,12 @@
     var vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 800;
     var bottomOffset = Math.max(0, Math.round(vh - rect.top));
 
+    var effortVisible = !!(eb && eb.classList.contains('visible'));
     if (eb) {
       eb.style.bottom = (bottomOffset + 8) + 'px';
+    }
+    if (dsh) {
+      dsh.style.bottom = (bottomOffset + (effortVisible ? 48 : 10)) + 'px';
     }
     if (cat) {
       if (rect.height > 155) {
@@ -1261,6 +1266,221 @@
     }
   }
 
+  var dshCardCollapsed = false;
+  var dshUserToggled = false;
+  var lastDshSignature = '';
+  var lastDshStats = { found: false, total: 0, thinks: 0, tools: 0, source: '' };
+
+  function classifyToolKind(name) {
+    var n = String(name || '').toLowerCase();
+    if (/command|bash|shell|terminal|exec/.test(n)) return { kind: 'cmd', label: getLang() === 'zh-CN' ? '跑命令' : 'Cmd' };
+    if (/edit|write|replace|patch|create|update/.test(n)) return { kind: 'edit', label: getLang() === 'zh-CN' ? '改代码' : 'Edit' };
+    if (/read|view|grep|find|list|search|inspect/.test(n)) return { kind: 'read', label: getLang() === 'zh-CN' ? '读文件' : 'Read' };
+    return { kind: 'read', label: name || (getLang() === 'zh-CN' ? '工具' : 'Tool') };
+  }
+
+  function extractToolDetail(name, rawArgs) {
+    var obj = rawArgs;
+    if (typeof rawArgs === 'string') {
+      try { obj = JSON.parse(rawArgs); } catch (e) { return rawArgs.slice(0, 160); }
+    }
+    if (!obj || typeof obj !== 'object') return '';
+    var pick = obj.toolSummary || obj.CommandLine || obj.commandLine || obj.Path || obj.path || obj.TargetFile || obj.Query || obj.query || obj.Description || '';
+    if (pick) return String(pick).slice(0, 180);
+    try { return JSON.stringify(obj).slice(0, 160); } catch (e) { return ''; }
+  }
+
+  function findStepsArrayInFiber() {
+    var anchors = [
+      document.querySelector('[data-bubble-side="agent"]'),
+      document.querySelector('[data-step-index]'),
+      document.querySelector('[data-testid="autoscroll-viewport"]'),
+      document.querySelector('main'),
+      document.querySelector('.agy-shell')
+    ];
+    for (var a = 0; a < anchors.length; a++) {
+      var f = getFiberFromEl(anchors[a]);
+      var stepsUp = 0;
+      while (f && stepsUp < 140) {
+        stepsUp++;
+        var p = f.memoizedProps;
+        if (p && typeof p === 'object') {
+          var cand = (p.segment && Array.isArray(p.segment.steps) && p.segment.steps)
+            || (Array.isArray(p.steps) && p.steps)
+            || (p.turn && Array.isArray(p.turn.steps) && p.turn.steps);
+          if (cand && cand.length > 0) {
+            var sample = cand[cand.length - 1];
+            if (sample && (sample.step || sample.type !== undefined || sample.plannerResponse)) {
+              lastDshStats.source = 'fiber-up(' + stepsUp + ')';
+              return cand;
+            }
+          }
+        }
+        f = f.return;
+      }
+    }
+    // Shallow BFS fallback from main / #root
+    var rootF = getFiberFromEl(document.querySelector('main') || document.getElementById('root'));
+    if (rootF) {
+      var q = [rootF];
+      var vis = 0;
+      while (q.length && vis < 3500) {
+        var cur = q.shift();
+        vis++;
+        var pr = cur.memoizedProps;
+        if (pr && typeof pr === 'object') {
+          var arr = (pr.segment && Array.isArray(pr.segment.steps) && pr.segment.steps)
+            || (Array.isArray(pr.steps) && pr.steps);
+          if (arr && arr.length > 0 && arr[arr.length - 1] && (arr[arr.length - 1].step || arr[arr.length - 1].type !== undefined)) {
+            lastDshStats.source = 'fiber-bfs(' + vis + ')';
+            return arr;
+          }
+        }
+        if (cur.child) q.push(cur.child);
+        if (cur.sibling) q.push(cur.sibling);
+      }
+    }
+    return null;
+  }
+
+  function parseLatestTurnEntries(stepsArr) {
+    if (!Array.isArray(stepsArr) || !stepsArr.length) return [];
+    // Slice from after the last userInput step
+    var startIdx = 0;
+    for (var i = stepsArr.length - 1; i >= 0; i--) {
+      var st = stepsArr[i];
+      var sc = (st && st.step && st.step.case) || '';
+      if (sc === 'userInput') { startIdx = i + 1; break; }
+    }
+    var entries = [];
+    for (var j = startIdx; j < stepsArr.length; j++) {
+      var s = stepsArr[j];
+      if (!s) continue;
+      var scase = (s.step && s.step.case) || '';
+      var val = (s.step && s.step.value) || s.plannerResponse || s;
+      if (scase === 'plannerResponse' || (val && (val.thinking || val.rawThinking || Array.isArray(val.toolCalls)))) {
+        var th = String(val.thinking || val.rawThinking || '').trim();
+        if (th) {
+          entries.push({
+            kind: 'think',
+            badge: getLang() === 'zh-CN' ? '思考' : 'Think',
+            title: val.thinkingDuration && val.thinkingDuration.seconds
+              ? (getLang() === 'zh-CN' ? '思考 · ' + val.thinkingDuration.seconds + 's' : 'Thought · ' + val.thinkingDuration.seconds + 's')
+              : (getLang() === 'zh-CN' ? '模型思考' : 'Model Thinking'),
+            text: th
+          });
+        }
+        if (Array.isArray(val.toolCalls)) {
+          for (var k = 0; k < val.toolCalls.length; k++) {
+            var tc = val.toolCalls[k];
+            if (!tc) continue;
+            var tName = tc.name || tc.toolName || 'tool';
+            var cls = classifyToolKind(tName);
+            entries.push({
+              kind: cls.kind,
+              badge: cls.label,
+              title: tName,
+              code: extractToolDetail(tName, tc.argumentsJson || tc.args || tc.arguments)
+            });
+          }
+        }
+      } else if (scase && scase !== 'userInput' && scase !== 'ephemeralMessage') {
+        var cls2 = classifyToolKind(scase);
+        var detail = extractToolDetail(scase, val);
+        if (detail) {
+          entries.push({ kind: cls2.kind, badge: cls2.label, title: scase, code: detail });
+        }
+      }
+    }
+    return entries;
+  }
+
+  function renderDshLiveCard() {
+    var card = document.getElementById('ag-prism-m-dsh-card');
+    if (!card) return;
+    var onHome = !!document.querySelector('.agy-home');
+    if (cfg.liveThinkingBox === false || onHome) {
+      card.classList.remove('visible');
+      return;
+    }
+    var generating = !!document.querySelector('[data-testid="input-cancel-button"]');
+    var stepsArr = findStepsArrayInFiber();
+    var entries = stepsArr ? parseLatestTurnEntries(stepsArr) : [];
+    var thinks = 0, tools = 0;
+    for (var i = 0; i < entries.length; i++) {
+      if (entries[i].kind === 'think') thinks++; else tools++;
+    }
+    lastDshStats.found = !!stepsArr;
+    lastDshStats.total = entries.length;
+    lastDshStats.thinks = thinks;
+    lastDshStats.tools = tools;
+
+    if (!entries.length) {
+      card.classList.remove('visible');
+      return;
+    }
+
+    // Auto-expand when a new generating turn starts unless user manually collapsed it
+    if (generating && !dshUserToggled) dshCardCollapsed = false;
+
+    var sig = (generating ? '1' : '0') + ':' + entries.length + ':' + (entries[entries.length - 1].text || entries[entries.length - 1].code || '').length;
+    card.classList.add('visible');
+    card.classList.toggle('collapsed', dshCardCollapsed);
+
+    if (sig === lastDshSignature) return;
+    lastDshSignature = sig;
+
+    var titleEl = card.querySelector('.ag-pm-dsh-meta');
+    if (titleEl) {
+      var stTxt = generating
+        ? (getLang() === 'zh-CN' ? '实时执行中' : 'Live')
+        : (getLang() === 'zh-CN' ? '已完成' : 'Done');
+      titleEl.textContent = stTxt + ' · ' + thinks + ' 思考 / ' + tools + ' 动作';
+    }
+    var toggleBtn = card.querySelector('.ag-pm-dsh-toggle');
+    if (toggleBtn) {
+      toggleBtn.textContent = dshCardCollapsed
+        ? (getLang() === 'zh-CN' ? '展开' : 'Expand')
+        : (getLang() === 'zh-CN' ? '收起' : 'Fold');
+    }
+
+    var body = card.querySelector('.ag-pm-dsh-body');
+    if (!body) return;
+    body.innerHTML = '';
+    for (var j = 0; j < entries.length; j++) {
+      var item = entries[j];
+      var row = document.createElement('div');
+      row.className = 'ag-pm-dsh-item';
+      var head = document.createElement('div');
+      head.className = 'ag-pm-dsh-item-head';
+      var bdg = document.createElement('span');
+      bdg.className = 'ag-pm-step-badge';
+      bdg.dataset.kind = item.kind;
+      bdg.textContent = item.badge;
+      head.appendChild(bdg);
+      var ttl = document.createElement('span');
+      ttl.textContent = item.title;
+      head.appendChild(ttl);
+      row.appendChild(head);
+      if (item.text) {
+        var tx = document.createElement('div');
+        tx.className = 'ag-pm-dsh-item-text';
+        tx.textContent = item.text;
+        row.appendChild(tx);
+      }
+      if (item.code) {
+        var cd = document.createElement('div');
+        cd.className = 'ag-pm-dsh-item-code';
+        cd.textContent = item.code;
+        row.appendChild(cd);
+      }
+      body.appendChild(row);
+    }
+    if (generating) {
+      body.scrollTop = body.scrollHeight;
+    }
+  }
+
   function getVerboseDiagText() {
     var store = findNativePrefStore();
     var st = getPrefStoreState(store);
@@ -1271,11 +1491,10 @@
         curVal = String(v);
       } catch (e) { curVal = 'err'; }
     }
-    var thinkNodes = document.querySelectorAll('[data-testid="thinking-collapsible-trigger"], [data-testid="thinking-collapsible-content"]').length;
-    var base = 'Store: ' + (store ? ('已命中 [' + prefStoreHitPath + ']') : '未命中')
-      + ' | 当前值: ' + curVal
-      + ' | 思考节点数: ' + thinkNodes;
-    if (lastPrefError) base += ' | Err: ' + lastPrefError.slice(0, 40);
+    var base = 'Store: ' + (store ? '已命中' : '未命中')
+      + '(' + curVal + ') | Fiber流: '
+      + (lastDshStats.found ? (lastDshStats.thinks + '思/' + lastDshStats.tools + '动') : '待对话');
+    if (lastPrefError) base += ' | ' + lastPrefError.slice(0, 32);
     return base;
   }
 
@@ -1569,6 +1788,7 @@
       enhanceLongCodeBlocks();
       enhanceThinkingBars();
       syncLiveThinkingBox();
+      renderDshLiveCard();
       tagScrollButtons();
       padWorkingTextSafely();
       syncOverlayAvoidance();
@@ -1764,6 +1984,22 @@
     eb.id = 'ag-prism-m-effort-bar';
     buildInteractiveEffortSlider(eb, false);
     document.body.appendChild(eb);
+
+    // 4C. Self-Rendered DSH Live Thinking & Tool Timeline Card
+    var dsh = document.createElement('div');
+    dsh.id = 'ag-prism-m-dsh-card';
+    dsh.innerHTML = '<div class="ag-pm-dsh-head">'
+      + '<div class="ag-pm-dsh-title-wrap"><span class="ag-pm-thought-dot"></span><span>' + (getLang() === 'zh-CN' ? '实时思考与执行流' : 'Live Thinking & Tools') + '</span><span class="ag-pm-dsh-meta"></span></div>'
+      + '<button type="button" class="ag-pm-dsh-toggle">' + (getLang() === 'zh-CN' ? '收起' : 'Fold') + '</button>'
+      + '</div><div class="ag-pm-dsh-body"></div>';
+    dsh.querySelector('.ag-pm-dsh-head').addEventListener('click', function () {
+      dshCardCollapsed = !dshCardCollapsed;
+      dshUserToggled = true;
+      dsh.classList.toggle('collapsed', dshCardCollapsed);
+      var tb = dsh.querySelector('.ag-pm-dsh-toggle');
+      if (tb) tb.textContent = dshCardCollapsed ? (getLang() === 'zh-CN' ? '展开' : 'Expand') : (getLang() === 'zh-CN' ? '收起' : 'Fold');
+    });
+    document.body.appendChild(dsh);
 
     // 5. Draggable Edge-Snap Floating Pill (with SVG Long-Press Charge Ring)
     var fab = document.createElement('button');
@@ -2622,6 +2858,10 @@
       try { activeMo.disconnect(); } catch (e) {}
       activeMo = null;
     }
+    if (dshPollTimer) {
+      clearInterval(dshPollTimer);
+      dshPollTimer = null;
+    }
     if (composerResizeObs) {
       try { composerResizeObs.disconnect(); } catch (e) {}
       composerResizeObs = null;
@@ -2636,6 +2876,7 @@
       'ag-prism-m-cat',
       'ag-prism-m-slashbar',
       'ag-prism-m-effort-bar',
+      'ag-prism-m-dsh-card',
       'ag-prism-m-fab',
       'ag-prism-m-backdrop',
       'ag-prism-m-sheet',
@@ -2660,6 +2901,7 @@
   }
   window.__AG_PRISM_TEARDOWN__ = teardown;
 
+  var dshPollTimer = null;
   function boot() {
     // Ensure any previous desktop-engine leftover DOM/styles are fully cleaned up
     if (typeof window.__AG_PRISM_DESTROY_DESKTOP__ === 'function') {
@@ -2689,6 +2931,12 @@
         }
       }
       retryApplyVerbose();
+      dshPollTimer = setInterval(function () {
+        if (cfg.liveThinkingBox !== false && !document.hidden) {
+          renderDshLiveCard();
+          syncComposerAnchorPosition();
+        }
+      }, 650);
     }
     if (cfg.desktopEngine === true) {
       activeTimers.push(setTimeout(function () { bootDesktopEngine(false); }, 180));
