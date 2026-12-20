@@ -128,9 +128,9 @@ fetch_latest_release() {
     -H "User-Agent: ObsidianPrismMobileUpdater/1.0" \
     "$api_url")
 
-  # Extract top-level tag_name and the first .apk asset fields using awk
+  # Normalize minified or pretty-printed JSON so each key/value pair is on its own line
   local parsed
-  parsed=$(printf '%s\n' "$json" | awk '
+  parsed=$(printf '%s\n' "$json" | sed -E 's/,"/\n"/g; s/\{"/\{\n"/g; s/"\}/"\n\}/g; s/\[/\[\n/g; s/\]/\n\]/g' | awk '
     BEGIN { in_assets=0; tag=""; name=""; size=""; upd=""; url=""; found=0 }
     !in_assets && /"tag_name"[[:space:]]*:/ && tag == "" {
       s = $0; sub(/.*"tag_name"[[:space:]]*:[[:space:]]*"/, "", s); sub(/".*/, "", s); tag = s
