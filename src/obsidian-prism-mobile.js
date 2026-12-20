@@ -38,6 +38,7 @@
     streamFade: true,
     pixelCat: false,
     slashBar: false,
+    quickEffortBar: false,
     wpMode: 'off',             // off | nebula | aurora | sunset | crystal | custom
     wpOpacity: 65,             // 10..100
     wpBlur: 0,                 // 0..16
@@ -105,6 +106,13 @@
       pixelCatSub: '输入框上方迷你像素猫（点 5 下解锁彩蛋）',
       slashBar: '快捷指令浮条',
       slashBarSub: '一键输入 /compact、/plan、/btw 与顶底跳转',
+      quickEffortBar: '输入框快捷深度滑条',
+      quickEffortBarSub: '在输入框上方显示迷你「低 / 中 / 高」发光档位胶囊，单手秒切',
+      effLow: '低',
+      effMed: '中',
+      effHigh: '高',
+      effSwitched: '思考深度已切换：',
+      effNoMatch: '当前模型暂不支持该档位',
       desktopEngine: '完整桌面端引擎 (v1.1.1)',
       desktopEngineSub: '运行原版 Prism 棱镜边框、Codex 对话流、毛玻璃、代码折叠与流式动效',
       desktopEngineReady: '桌面端黑曜棱镜 v1.1.1 引擎已启动！',
@@ -214,6 +222,13 @@
       pixelCatSub: 'Mini pixel cat above composer (tap 5x!)',
       slashBar: 'Quick Slash Bar',
       slashBarSub: '1-tap /compact, /plan, /btw & scroll',
+      quickEffortBar: 'Quick Effort Slider',
+      quickEffortBarSub: 'Compact glowing Low / Med / High pill above composer',
+      effLow: 'Low',
+      effMed: 'Med',
+      effHigh: 'High',
+      effSwitched: 'Effort switched: ',
+      effNoMatch: 'Effort level unavailable for current model',
       desktopEngine: 'Full Desktop Engine (v1.1.1)',
       desktopEngineSub: 'Official Prism rim canvas, Codex flow, inline diffs, code fold & motion',
       desktopEngineReady: 'Desktop Obsidian Prism v1.1.1 engine active!',
@@ -617,10 +632,13 @@
   }
 
   function applyExtrasVisibility() {
+    var onHome = !!document.querySelector('.agy-home');
     var cat = document.getElementById('ag-prism-m-cat');
-    if (cat) cat.classList.toggle('visible', !!cfg.pixelCat);
+    if (cat) cat.classList.toggle('visible', !!cfg.pixelCat && !onHome);
     var sb = document.getElementById('ag-prism-m-slashbar');
-    if (sb) sb.classList.toggle('visible', !!cfg.slashBar);
+    if (sb) sb.classList.toggle('visible', !!cfg.slashBar && !onHome);
+    var eb = document.getElementById('ag-prism-m-effort-bar');
+    if (eb) eb.classList.toggle('visible', !!cfg.quickEffortBar && !onHome);
   }
 
   /* --- Thought Process Translator --- */
@@ -823,7 +841,7 @@
         }
       }
     }
-    ['ag-prism-m-fab', 'ag-prism-m-cat', 'ag-prism-m-slashbar'].forEach(function (id) {
+    ['ag-prism-m-fab', 'ag-prism-m-cat', 'ag-prism-m-slashbar', 'ag-prism-m-effort-bar'].forEach(function (id) {
       var el = document.getElementById(id);
       if (el) el.classList.toggle('ag-overlay-hidden', hasOverlay);
     });
@@ -873,15 +891,109 @@
     }
   }
 
+  function enhanceThinkingBars() {
+    var btns = document.querySelectorAll('button, [role="button"]');
+    for (var i = 0; i < btns.length; i++) {
+      var b = btns[i];
+      if (b.dataset.agPmThoughtStyled === '1') continue;
+      if (b.closest('#ag-prism-m-sheet, #ag-prism-m-effort-bar, #ag-prism-m-slashbar')) continue;
+      var txt = (b.textContent || '').trim();
+      if (!txt || txt.length > 48) continue;
+      if (/^(Thought for|Thinking\b|已思考|思考了|正在思考)/i.test(txt)) {
+        b.dataset.agPmThoughtStyled = '1';
+        b.classList.add('ag-pm-thought-bar');
+        if (!b.querySelector('.ag-pm-thought-dot')) {
+          var dot = document.createElement('span');
+          dot.className = 'ag-pm-thought-dot';
+          b.insertBefore(dot, b.firstChild);
+        }
+      }
+    }
+  }
+
+  function detectCurrentEffort() {
+    var trig = document.querySelector('[data-testid="model-selector-trigger"]');
+    var txt = trig ? (trig.textContent || '') : '';
+    if (/\bLow\b|低/i.test(txt)) return 'low';
+    if (/\bHigh\b|\bXHigh\b|高/i.test(txt)) return 'high';
+    if (/\bMedium\b|\bMed\b|中/i.test(txt)) return 'medium';
+    return '';
+  }
+
+  function syncQuickEffortBar() {
+    applyExtrasVisibility();
+    var bar = document.getElementById('ag-prism-m-effort-bar');
+    if (!bar) return;
+    var cur = detectCurrentEffort();
+    var btns = bar.querySelectorAll('.ag-pm-eff-btn');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].classList.toggle('active', btns[i].dataset.effort === cur);
+    }
+  }
+
+  function proxySwitchEffort(targetLevel) {
+    var trig = document.querySelector('[data-testid="model-selector-trigger"]');
+    if (!trig) {
+      showToast(t('effNoMatch'));
+      return;
+    }
+    var rx = targetLevel === 'low'
+      ? /\bLow\b|低/i
+      : (targetLevel === 'high' ? /\bHigh\b|高/i : /\bMedium\b|\bMed\b|中/i);
+    var labelMap = { low: t('effLow'), medium: t('effMed'), high: t('effHigh') };
+    // Temporarily suppress drawer flash while proxying native effort click
+    var hideStyle = document.getElementById('ag-pm-eff-stealth');
+    if (!hideStyle) {
+      hideStyle = document.createElement('style');
+      hideStyle.id = 'ag-pm-eff-stealth';
+      hideStyle.textContent = '[data-testid="bottom-sheet"],[data-testid="bottom-sheet-backdrop"],.agy-overlay{opacity:0!important;transition:none!important;}';
+      document.head.appendChild(hideStyle);
+    }
+    trig.click();
+    var tries = 0;
+    function pollAndClick() {
+      tries++;
+      var opts = document.querySelectorAll('[data-testid="model-selector-effort-option"], [data-testid="model-selector-picker-effort-pill"]');
+      var matched = null;
+      for (var i = 0; i < opts.length; i++) {
+        var txt = (opts[i].textContent || opts[i].getAttribute('aria-label') || '').trim();
+        if (rx.test(txt) && !(targetLevel === 'high' && /XHigh|超高/i.test(txt))) {
+          matched = opts[i];
+          break;
+        }
+      }
+      if (matched) {
+        matched.click();
+        setTimeout(function () {
+          var bd = document.querySelector('[data-testid="bottom-sheet-backdrop"]');
+          if (bd) bd.click();
+          if (hideStyle && hideStyle.parentNode) hideStyle.remove();
+          syncQuickEffortBar();
+          showToast(t('effSwitched') + labelMap[targetLevel]);
+        }, 70);
+      } else if (tries < 10) {
+        setTimeout(pollAndClick, 45);
+      } else {
+        var bd2 = document.querySelector('[data-testid="bottom-sheet-backdrop"]');
+        if (bd2) bd2.click();
+        if (hideStyle && hideStyle.parentNode) hideStyle.remove();
+        showToast(t('effNoMatch'));
+      }
+    }
+    setTimeout(pollAndClick, 45);
+  }
+
   var uiEnhanceRaf = 0;
   function scheduleMobileEnhancements() {
     if (uiEnhanceRaf) return;
     uiEnhanceRaf = requestAnimationFrame(function () {
       uiEnhanceRaf = 0;
       enhanceLongCodeBlocks();
+      enhanceThinkingBars();
       syncOverlayAvoidance();
       syncQuotaVial();
       syncGeneratingState();
+      syncQuickEffortBar();
     });
   }
 
@@ -1064,6 +1176,24 @@
       sb.appendChild(b);
     });
     document.body.appendChild(sb);
+
+    // 4B. Optional Quick Effort Slider Pill above Composer
+    var eb = document.createElement('div');
+    eb.id = 'ag-prism-m-effort-bar';
+    [
+      { id: 'low', label: t('effLow') },
+      { id: 'medium', label: t('effMed') },
+      { id: 'high', label: t('effHigh') }
+    ].forEach(function (lv) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'ag-pm-eff-btn';
+      b.dataset.effort = lv.id;
+      b.textContent = lv.label;
+      b.addEventListener('click', function () { proxySwitchEffort(lv.id); });
+      eb.appendChild(b);
+    });
+    document.body.appendChild(eb);
 
     // 5. Draggable Edge-Snap Floating Pill (with SVG Long-Press Charge Ring)
     var fab = document.createElement('button');
@@ -1596,6 +1726,9 @@
       secE.appendChild(makeToggleRow(t('slashBar'), t('slashBarSub'), cfg.slashBar, function (v) {
         cfg.slashBar = v; saveConfig(); applyExtrasVisibility(); renderSheet();
       }));
+      secE.appendChild(makeToggleRow(t('quickEffortBar'), t('quickEffortBarSub'), !!cfg.quickEffortBar, function (v) {
+        cfg.quickEffortBar = v; saveConfig(); syncQuickEffortBar(); renderSheet();
+      }));
       body.appendChild(secE);
 
       if (window.__AG_PRISM_HOT__) {
@@ -1858,6 +1991,7 @@
       'ag-prism-m-toast',
       'ag-prism-m-cat',
       'ag-prism-m-slashbar',
+      'ag-prism-m-effort-bar',
       'ag-prism-m-fab',
       'ag-prism-m-backdrop',
       'ag-prism-m-sheet',
@@ -1866,7 +2000,11 @@
       var node = document.getElementById(id);
       if (node) node.remove();
     });
-    document.querySelectorAll('.ag-pm-code-fold-btn, .ag-pm-vial').forEach(function (n) { n.remove(); });
+    document.querySelectorAll('.ag-pm-code-fold-btn, .ag-pm-vial, .ag-pm-thought-dot, #ag-pm-eff-stealth').forEach(function (n) { n.remove(); });
+    document.querySelectorAll('.ag-pm-thought-bar').forEach(function (n) {
+      n.classList.remove('ag-pm-thought-bar');
+      delete n.dataset.agPmThoughtStyled;
+    });
     document.querySelectorAll('pre[data-ag-pm-fold-ready]').forEach(function (n) {
       n.classList.remove('ag-pm-code-folded');
       delete n.dataset.agPmFoldReady;

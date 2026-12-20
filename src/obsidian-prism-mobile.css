@@ -360,9 +360,26 @@ html[data-ag-cs-style][data-ag-cs-theme="light"][data-ag-prism-wp="1"]:not([data
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 14px -6px rgba(15, 23, 42, 0.10) !important;
 }
 
-/* Message Footer Action Bar, Working Status & Timestamps: Subtle Translucent Scrim Backing */
+/* Message Footer Action Bar, Working Status & Timestamps */
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) [data-testid="feed-card-working-block"] {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: fit-content !important;
+  max-width: 100% !important;
+  margin-left: 0 !important;
+  gap: 6px !important;
+  background: rgba(10, 12, 20, 0.38) !important;
+  backdrop-filter: blur(12px) saturate(145%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(145%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  border-radius: 10px !important;
+  padding: 4px 12px !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.52) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 12px -4px rgba(0, 0, 0, 0.34) !important;
+}
+
 html[data-ag-cs-style][data-ag-prism-wp="1"]:not([data-ag-cs-palette="host"]) :is(
-  [data-testid="feed-card-working-block"],
   [data-testid="cascade-system-message-toolbar"],
   .agy-hover-actions,
   .agy-row-actions
@@ -440,123 +457,192 @@ html[data-ag-cs-style][data-ag-cs-theme="light"]:not([data-ag-cs-palette="host"]
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 14px 36px -10px rgba(15, 23, 42, 0.18) !important;
 }
 
-/* 5. Home Page: Side-by-Side Frosted Pill Buttons (Automations / Plugins), Show More & Glass History Rows */
+/* 5. Home & Outer UI: Full iOS Liquid Glass (Automations, Plugins, History Cards & Show More) */
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is(
+  [data-testid="automations-button"],
+  [data-testid="plugins-button"],
+  [data-testid="conversation-row-history"],
+  .agy-sidebar-row,
+  [data-testid*="show-more"]
+) {
+  position: relative !important;
+  background: rgba(10, 13, 22, 0.23) !important;
+  backdrop-filter: blur(20px) saturate(180%) brightness(1.06) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(180%) brightness(1.06) !important;
+  border: 1px solid transparent !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45) !important;
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.30),
+    inset 1px 0 0.5px rgba(255, 255, 255, 0.14),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.08),
+    0 8px 24px -8px rgba(0, 0, 0, 0.40) !important;
+  transition: transform 0.15s cubic-bezier(0.34, 1.4, 0.64, 1), background-color 0.18s ease, box-shadow 0.2s ease !important;
+  isolation: isolate;
+}
+
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is(
+  [data-testid="automations-button"],
+  [data-testid="plugins-button"],
+  [data-testid="conversation-row-history"],
+  .agy-sidebar-row,
+  [data-testid*="show-more"]
+)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.25px;
+  pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(
+    138deg,
+    rgba(255, 255, 255, 0.68) 0%,
+    color-mix(in srgb, var(--ag-prism-cobalt, #4285F4) 44%, rgba(255, 255, 255, 0.36)) 18%,
+    color-mix(in srgb, var(--ag-prism-iris, #9B72CB) 32%, rgba(255, 255, 255, 0.14)) 36%,
+    rgba(255, 255, 255, 0.05) 62%,
+    rgba(255, 255, 255, 0.20) 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  transition: filter 0.16s ease;
+}
+
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is(
+  [data-testid="automations-button"],
+  [data-testid="plugins-button"],
+  [data-testid="conversation-row-history"],
+  .agy-sidebar-row,
+  [data-testid*="show-more"]
+):active {
+  transform: scale(0.965) !important;
+  background: color-mix(in srgb, var(--ag-cs-accent, #669DF6) 16%, rgba(12, 15, 26, 0.36)) !important;
+}
+
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is(
+  [data-testid="automations-button"],
+  [data-testid="plugins-button"],
+  [data-testid="conversation-row-history"],
+  .agy-sidebar-row,
+  [data-testid*="show-more"]
+):active::before {
+  filter: brightness(1.35);
+}
+
 html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is([data-testid="automations-button"], [data-testid="plugins-button"]) {
   display: inline-flex !important;
   align-items: center !important;
   gap: 6px !important;
-  padding: 6px 13px !important;
+  padding: 7px 14px !important;
   border-radius: 999px !important;
-  background: rgba(12, 14, 22, 0.44) !important;
-  backdrop-filter: blur(16px) saturate(165%) !important;
-  -webkit-backdrop-filter: blur(16px) saturate(165%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.15) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 6px 18px -6px rgba(0, 0, 0, 0.36) !important;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.48) !important;
-  transition: transform 0.15s cubic-bezier(0.34, 1.4, 0.64, 1), border-color 0.2s ease !important;
-}
-
-html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is([data-testid="automations-button"], [data-testid="plugins-button"]):active {
-  transform: scale(0.95) !important;
-  border-color: color-mix(in srgb, var(--ag-cs-accent, #669DF6) 55%, rgba(255, 255, 255, 0.3)) !important;
-}
-
-html[data-ag-cs-style][data-ag-prism-wp="1"]:not([data-ag-cs-palette="host"]) :is(.agy-home button, [data-testid*="show-more"]) {
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.72) !important;
-}
-
-html[data-ag-cs-style][data-ag-prism-wp="1"]:not([data-ag-cs-palette="host"]) [data-testid*="show-more"] {
-  background: rgba(12, 14, 22, 0.42) !important;
-  backdrop-filter: blur(12px) !important;
-  -webkit-backdrop-filter: blur(12px) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  border-radius: 999px !important;
-  padding: 4px 12px !important;
 }
 
 html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is([data-testid="conversation-row-history"], .agy-sidebar-row) {
-  border-radius: 13px !important;
-  background: rgba(14, 17, 26, 0.38) !important;
-  backdrop-filter: blur(14px) saturate(145%) !important;
-  -webkit-backdrop-filter: blur(14px) saturate(145%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  margin-bottom: 5px !important;
-  transition: transform 0.15s cubic-bezier(0.34, 1.4, 0.64, 1), background-color 0.18s ease, box-shadow 0.2s ease !important;
+  border-radius: 14px !important;
+  margin-bottom: 6px !important;
 }
 
-html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is([data-testid="conversation-row-history"], .agy-sidebar-row):active {
-  transform: scale(0.975) !important;
-  background: color-mix(in srgb, var(--ag-cs-accent, #669DF6) 18%, rgba(14, 17, 26, 0.54)) !important;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 40%, transparent) !important;
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) [data-testid*="show-more"] {
+  display: inline-flex !important;
+  align-items: center !important;
+  width: fit-content !important;
+  border-radius: 999px !important;
+  padding: 5px 14px !important;
+  color: #F5F7FC !important;
+  font-weight: 600 !important;
 }
 
-html[data-ag-cs-style][data-ag-cs-theme="light"]:not([data-ag-cs-palette="host"]) :is([data-testid="conversation-row-history"], .agy-sidebar-row) {
-  background: rgba(255, 255, 255, 0.62) !important;
-  border-color: rgba(15, 23, 42, 0.08) !important;
+html[data-ag-cs-style][data-ag-prism-wp="1"]:not([data-ag-cs-palette="host"]) .agy-home button {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.58) !important;
 }
 
-/* 6. Composer: Single Seamless Closed-Loop Rounded Prism Border (Zero Top Split, Zero Corner Protrusion) */
+html[data-ag-cs-style][data-ag-cs-theme="light"]:not([data-ag-cs-palette="host"]) :is(
+  [data-testid="automations-button"],
+  [data-testid="plugins-button"],
+  [data-testid="conversation-row-history"],
+  .agy-sidebar-row,
+  [data-testid*="show-more"]
+) {
+  background: rgba(255, 255, 255, 0.56) !important;
+  color: #0F172A !important;
+  text-shadow: none !important;
+}
+
+/* 6. Composer: Inset Seamless Closed-Loop Prism Border + overflow:hidden (Zero Corner Protrusion on Android WebView) */
 @keyframes agPrismLoopFlow {
   0%   { background-position: 0% 50%; opacity: 0.85; }
   50%  { background-position: 100% 50%; opacity: 1; }
   100% { background-position: 0% 50%; opacity: 0.85; }
 }
 
-html[data-ag-cs-style][data-ag-cs-composer="on"] .surface-composer-card,
 html[data-ag-cs-style][data-ag-cs-composer="on"] .surface-composer {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 20px !important;
+}
+
+html[data-ag-cs-style][data-ag-cs-composer="on"] .surface-composer-card {
   position: relative !important;
   border-radius: 20px !important;
-  background: rgba(12, 15, 24, 0.50) !important;
+  overflow: hidden !important;
+  background: rgba(12, 15, 24, 0.48) !important;
   backdrop-filter: blur(22px) saturate(175%) !important;
   -webkit-backdrop-filter: blur(22px) saturate(175%) !important;
-  border: 1px solid transparent !important;
+  border: 0 !important;
   outline: none !important;
   box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.54) !important;
   transition: box-shadow 0.25s ease !important;
   isolation: isolate;
 }
 
+html[data-ag-cs-style][data-ag-cs-composer="on"] .surface-composer-card > div {
+  border-radius: 20px !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
 html[data-ag-cs-style][data-ag-cs-composer="on"] .surface-composer-card :is(textarea, [contenteditable="true"], .agy-textarea) {
   outline: none !important;
   box-shadow: none !important;
   border-color: transparent !important;
+  background: transparent !important;
 }
 
-html[data-ag-cs-style][data-ag-cs-theme="light"][data-ag-cs-composer="on"] .surface-composer-card,
-html[data-ag-cs-style][data-ag-cs-theme="light"][data-ag-cs-composer="on"] .surface-composer {
+html[data-ag-cs-style][data-ag-cs-theme="light"][data-ag-cs-composer="on"] .surface-composer-card {
   background: rgba(255, 255, 255, 0.76) !important;
   box-shadow: 0 8px 26px -8px rgba(15, 23, 42, 0.16) !important;
 }
 
-/* Remove any separate top-bar ::after so there is zero split/overlap */
 html[data-ag-cs-style][data-ag-cs-composer="on"] .surface-composer-card::after {
   content: none !important;
   display: none !important;
 }
 
-/* Single continuous full-perimeter prism ring (inset: -1px => radius: 21px exact match!) */
+/* Inset (inset: 0) continuous rounded prism border — guaranteed zero corner overflow! */
 html[data-ag-cs-style][data-ag-cs-composer="on"] .surface-composer-card::before {
   content: "";
   position: absolute;
-  inset: -1px;
-  border-radius: 21px;
-  padding: 1.4px;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
   pointer-events: none;
-  z-index: 4;
+  z-index: 8;
   background: linear-gradient(
     135deg,
-    rgba(255, 255, 255, 0.34) 0%,
-    color-mix(in srgb, var(--ag-prism-cobalt, #4285F4) 55%, rgba(255, 255, 255, 0.2)) 28%,
+    rgba(255, 255, 255, 0.42) 0%,
+    color-mix(in srgb, var(--ag-prism-cobalt, #4285F4) 55%, rgba(255, 255, 255, 0.22)) 28%,
     color-mix(in srgb, var(--ag-prism-iris, #9B72CB) 48%, rgba(255, 255, 255, 0.14)) 55%,
-    rgba(255, 255, 255, 0.14) 80%,
-    rgba(255, 255, 255, 0.34) 100%
+    rgba(255, 255, 255, 0.12) 80%,
+    rgba(255, 255, 255, 0.42) 100%
   );
   background-size: 200% 200%;
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
-  opacity: 0.72;
+  opacity: 0.76;
   transition: opacity 0.24s ease;
 }
 
@@ -567,7 +653,7 @@ html[data-ag-cs-style][data-ag-cs-composer="on"] .surface-composer-card[data-ag-
 
 html[data-ag-cs-style][data-ag-cs-composer="on"] .surface-composer-card:focus-within::before,
 html[data-ag-cs-style][data-ag-cs-composer="on"] .surface-composer-card[data-ag-generating="1"]::before {
-  padding: 1.6px;
+  padding: 1.8px;
   background: linear-gradient(
     125deg,
     var(--ag-prism-cobalt, #4285F4) 0%,
@@ -771,16 +857,138 @@ html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) .agy-send-button {
 
 html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) .agy-scroll-bottom {
   position: fixed !important;
-  right: 12px !important;
+  right: 10px !important;
   left: auto !important;
-  bottom: calc(134px + env(safe-area-inset-bottom, 0px)) !important;
+  top: auto !important;
+  bottom: calc(144px + env(safe-area-inset-bottom, 0px)) !important;
   transform: none !important;
-  z-index: 40 !important;
-  background: rgba(14, 18, 28, 0.72) !important;
+  z-index: 38 !important;
+  opacity: 0.66 !important;
+  background: rgba(14, 18, 28, 0.70) !important;
   border: 1px solid rgba(255, 255, 255, 0.18) !important;
   backdrop-filter: blur(16px) saturate(155%) !important;
   -webkit-backdrop-filter: blur(16px) saturate(155%) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 6px 20px rgba(0, 0, 0, 0.44) !important;
+}
+
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) .agy-scroll-bottom:active {
+  opacity: 1 !important;
+  transform: scale(0.92) !important;
+}
+
+/* 10. Phase-2: Ultra-Thin Portrait Thinking Accordion Bar */
+@keyframes agThoughtPulse {
+  0%, 100% { opacity: 0.55; transform: scale(0.92); }
+  50%      { opacity: 1;    transform: scale(1.12); }
+}
+
+.ag-pm-thought-bar {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  max-width: 100% !important;
+  padding: 5px 12px !important;
+  margin: 4px 0 !important;
+  border-radius: 11px !important;
+  background: rgba(12, 15, 24, 0.34) !important;
+  backdrop-filter: blur(14px) saturate(155%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(155%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 14px -6px rgba(0, 0, 0, 0.36) !important;
+  font-size: 12.5px !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.48) !important;
+  transition: transform 0.15s cubic-bezier(0.34, 1.4, 0.64, 1), background-color 0.2s ease !important;
+}
+
+.ag-pm-thought-bar:active {
+  transform: scale(0.97) !important;
+}
+
+.ag-pm-thought-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: linear-gradient(135deg, var(--ag-prism-cobalt, #4285F4), var(--ag-prism-iris, #9B72CB));
+  box-shadow: 0 0 8px var(--ag-cs-accent, #669DF6);
+  animation: agThoughtPulse 2.4s ease-in-out infinite;
+}
+
+/* 11. Phase-2: Glowing Effort Slider (Mode A: Native Model Drawer + Mode B: Optional Quick Composer Pill) */
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is([data-testid="model-selector-effort-group-row"], [data-testid="model-selector-picker-effort-box"]) {
+  background: rgba(8, 10, 18, 0.56) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 14px !important;
+  padding: 4px !important;
+  gap: 4px !important;
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.45) !important;
+}
+
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is([data-testid="model-selector-effort-option"], [data-testid="model-selector-picker-effort-pill"]) {
+  border-radius: 10px !important;
+  transition: transform 0.15s cubic-bezier(0.34, 1.4, 0.64, 1), background-color 0.2s ease, box-shadow 0.2s ease !important;
+}
+
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is([data-testid="model-selector-effort-option"], [data-testid="model-selector-picker-effort-pill"]):is([aria-selected="true"], [data-state="on"], [data-selected="true"]) {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ag-prism-cobalt, #4285F4) 72%, #1E293B), color-mix(in srgb, var(--ag-prism-iris, #9B72CB) 68%, #1E293B)) !important;
+  color: #FFFFFF !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 14px -2px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 68%, transparent) !important;
+}
+
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is([data-testid="model-selector-effort-option"], [data-testid="model-selector-picker-effort-pill"]):active {
+  transform: scale(0.94) !important;
+}
+
+#ag-prism-m-effort-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(122px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 36;
+  display: none;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(10, 13, 22, 0.56);
+  backdrop-filter: blur(18px) saturate(170%);
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 8px 22px -6px rgba(0, 0, 0, 0.45);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+#ag-prism-m-effort-bar.visible {
+  display: inline-flex;
+}
+
+#ag-prism-m-effort-bar.ag-kb-hidden,
+#ag-prism-m-effort-bar.ag-overlay-hidden {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transform: translateX(-50%) scale(0.88) !important;
+}
+
+.ag-pm-eff-btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 4px 11px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(242, 244, 248, 0.78);
+  background: transparent;
+  cursor: pointer;
+  transition: transform 0.14s cubic-bezier(0.34, 1.4, 0.64, 1), background 0.2s ease, color 0.18s ease, box-shadow 0.2s ease;
+}
+
+.ag-pm-eff-btn.active {
+  color: #FFFFFF;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ag-prism-cobalt, #4285F4) 80%, #1E293B), color-mix(in srgb, var(--ag-prism-iris, #9B72CB) 74%, #1E293B));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 0 12px -2px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 72%, transparent);
+}
+
+.ag-pm-eff-btn:active {
+  transform: scale(0.92);
 }
 
 /* Thought Blocks: Subtle Left Accent Rail */
@@ -1330,11 +1538,11 @@ html[data-ag-cs-theme="light"] #ag-prism-m-sheet {
   word-break: break-word;
 }
 
-/* --- 10. Mini Pixel Cat Companion (Top-Right Safe Spot below Titlebar, Never Blocks Bottom Copy Button) --- */
+/* --- 10. Mini Pixel Cat Companion (Safe Right-Bottom Slot above Scroll Pill, Auto-Hides on Home/Overlay) --- */
 #ag-prism-m-cat {
   position: fixed;
   right: 10px;
-  top: calc(58px + env(safe-area-inset-top, 0px));
+  bottom: calc(194px + env(safe-area-inset-bottom, 0px));
   z-index: 2147482900;
   width: 34px;
   height: 34px;
