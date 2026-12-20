@@ -31,16 +31,16 @@
     fontScale: 100,            // 90..125
     cjkTypo: true,
     compactMode: false,
-    perfMode: 'battery',       // battery (no blur, 120Hz) | quality (with blur)
-    ambient: '0.7',            // 0 | 0.35 | 0.7 | 1
+    perfMode: 'quality',       // quality (desktop glass blur) | battery (no blur, 120Hz)
+    ambient: '0.85',           // 0 | 0.35 | 0.7 | 0.85 | 1
     haptics: true,
     streamFade: true,
     pixelCat: false,
     slashBar: false,
     wpMode: 'off',             // off | nebula | aurora | sunset | crystal | custom
-    wpOpacity: 34,             // 10..85
+    wpOpacity: 65,             // 10..100
     wpBlur: 0,                 // 0..16
-    wpScrim: 45,               // 10..85
+    wpScrim: 35,               // 0..85
     trMode: 'off',             // off | bilingual | immersive
     trBaseUrl: 'https://api.openai.com/v1',
     trApiKey: '',
@@ -401,10 +401,18 @@
       var raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         var parsed = JSON.parse(raw);
-        return Object.assign({}, DEFAULT_CFG, parsed);
+        var merged = Object.assign({}, DEFAULT_CFG, parsed);
+        if (!parsed._v14GlassMigrated) {
+          merged.perfMode = 'quality';
+          if (merged.wpOpacity === 34) merged.wpOpacity = 65;
+          if (merged.wpScrim === 45) merged.wpScrim = 35;
+          merged._v14GlassMigrated = true;
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(merged)); } catch (e2) {}
+        }
+        return merged;
       }
     } catch (e) {}
-    return Object.assign({}, DEFAULT_CFG);
+    return Object.assign({}, DEFAULT_CFG, { _v14GlassMigrated: true });
   }
 
   function saveConfig() {
@@ -519,10 +527,15 @@
     html.setAttribute('data-ag-cs-light-preset', lightPresetAttr);
     html.setAttribute('data-ag-cs-accent', cfg.accent || 'cobalt');
     html.setAttribute('data-ag-cs-corners', cfg.corners || 'balanced');
-    html.setAttribute('data-ag-cs-ambient', cfg.ambient || '0.7');
+    html.setAttribute('data-ag-cs-ambient', cfg.ambient || '0.85');
+    html.setAttribute('data-ag-cs-composer', 'on');
+    html.setAttribute('data-ag-cs-sidebar', 'on');
+    html.setAttribute('data-ag-cs-home', 'studio');
+    html.setAttribute('data-ag-cs-motion', 'standard');
     html.setAttribute('data-ag-cs-cjk', cfg.cjkTypo ? '1' : '0');
     html.setAttribute('data-ag-prism-perf', cfg.perfMode === 'battery' ? 'battery' : 'quality');
     html.setAttribute('data-ag-prism-compact', cfg.compactMode ? '1' : '0');
+    html.style.setProperty('--ag-ambient-mul', String(cfg.ambient || '0.85'));
 
     var scale = Math.max(85, Math.min(130, Number(cfg.fontScale) || 100)) / 100;
     if (scale !== 1) {
@@ -571,9 +584,17 @@
     }
 
     html.setAttribute('data-ag-prism-wp', active ? '1' : '0');
-    html.style.setProperty('--ag-prism-wp-opacity', String((Number(cfg.wpOpacity) || 34) / 100));
-    html.style.setProperty('--ag-prism-wp-blur', (Number(cfg.wpBlur) || 0) + 'px');
-    html.style.setProperty('--ag-prism-wp-scrim', String((Number(cfg.wpScrim) || 45) / 100));
+    if (active) {
+      html.setAttribute('data-ag-prism-wallpaper', 'on');
+    } else {
+      html.removeAttribute('data-ag-prism-wallpaper');
+    }
+    var wpOp = cfg.wpOpacity !== undefined && cfg.wpOpacity !== null ? Number(cfg.wpOpacity) : 65;
+    var wpBl = cfg.wpBlur !== undefined && cfg.wpBlur !== null ? Number(cfg.wpBlur) : 0;
+    var wpSc = cfg.wpScrim !== undefined && cfg.wpScrim !== null ? Number(cfg.wpScrim) : 35;
+    html.style.setProperty('--ag-prism-wp-opacity', String(wpOp / 100));
+    html.style.setProperty('--ag-prism-wp-blur', wpBl + 'px');
+    html.style.setProperty('--ag-prism-wp-scrim', String(wpSc / 100));
   }
 
   function applyExtrasVisibility() {
@@ -732,8 +753,28 @@
   var activeMo = null;
   var activeTimers = [];
   var activeCleanups = [];
+  function enhanceDesktopPrismDom() {
+    // Tag composer cards with desktop Obsidian Prism prism-box refraction attributes
+    var cards = document.querySelectorAll('.surface-composer-card, .surface-composer');
+    for (var i = 0; i < cards.length; i++) {
+      var c = cards[i];
+      if (!c.hasAttribute('data-ag-cs-prism-box')) {
+        c.setAttribute('data-ag-cs-prism-box', '1');
+        c.style.setProperty('--ag-px', '28%');
+        c.style.setProperty('--ag-py', '0px');
+        c.addEventListener('pointermove', function (ev) {
+          var r = this.getBoundingClientRect();
+          this.style.setProperty('--ag-px', Math.round(ev.clientX - r.left) + 'px');
+          this.style.setProperty('--ag-py', Math.round(ev.clientY - r.top) + 'px');
+        }, { passive: true });
+      }
+    }
+  }
+
   function installObservers() {
+    enhanceDesktopPrismDom();
     var mo = new MutationObserver(function (mutations) {
+      enhanceDesktopPrismDom();
       if (cfg.streamFade) {
         for (var i = 0; i < mutations.length; i++) {
           var added = mutations[i].addedNodes;
@@ -853,11 +894,15 @@
   }
 
   function mountDom() {
-    // 1. Wallpaper Layer
+    // 1. Wallpaper Layer & Desktop Conv-Aura Glow
     var wp = document.createElement('div');
     wp.id = 'ag-prism-m-wallpaper';
     wp.innerHTML = '<div id="ag-prism-m-wallpaper-img"></div><div id="ag-prism-m-wallpaper-scrim"></div>';
     document.body.prepend(wp);
+
+    var aura = document.createElement('div');
+    aura.id = 'ag-prism-m-aura';
+    document.body.insertBefore(aura, wp.nextSibling);
 
     // 2. Toast
     var toast = document.createElement('div');
@@ -1598,6 +1643,7 @@
     activeCleanups = [];
     [
       'ag-prism-m-wallpaper',
+      'ag-prism-m-aura',
       'ag-prism-m-toast',
       'ag-prism-m-cat',
       'ag-prism-m-slashbar',

@@ -127,7 +127,7 @@ html[data-ag-cs-style] body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* --- 5. Mobile Wallpaper Layer --- */
+/* --- 5. Mobile Wallpaper Layer & Full Transparency Chain --- */
 #ag-prism-m-wallpaper {
   position: fixed;
   inset: 0;
@@ -143,13 +143,13 @@ html[data-ag-prism-wp="1"] #ag-prism-m-wallpaper {
 
 #ag-prism-m-wallpaper-img {
   position: absolute;
-  inset: -16px;
-  width: calc(100% + 32px);
-  height: calc(100% + 32px);
+  inset: -18px;
+  width: calc(100% + 36px);
+  height: calc(100% + 36px);
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
-  opacity: var(--ag-prism-wp-opacity, 0.32);
+  opacity: var(--ag-prism-wp-opacity, 0.65);
   filter: blur(var(--ag-prism-wp-blur, 0px));
   transform: translateZ(0);
   transition: opacity 0.25s ease, filter 0.25s ease;
@@ -158,19 +158,213 @@ html[data-ag-prism-wp="1"] #ag-prism-m-wallpaper {
 #ag-prism-m-wallpaper-scrim {
   position: absolute;
   inset: 0;
-  background: var(--background, #0B0B0E);
-  opacity: var(--ag-prism-wp-scrim, 0.45);
+  background: var(--background, #08090C);
+  opacity: var(--ag-prism-wp-scrim, 0.35);
   transition: opacity 0.25s ease;
 }
 
-html[data-ag-prism-wp="1"] #root {
+/* Ambient Prism Aura (Desktop conv-aura mobile port) */
+#ag-prism-m-aura {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: calc(0.68 * var(--ag-ambient-mul, 0.7));
+  background:
+    radial-gradient(85% 42% at 18% -6%, color-mix(in srgb, var(--ag-prism-cobalt, #4285F4) 22%, transparent), transparent 68%),
+    radial-gradient(72% 38% at 86% -4%, color-mix(in srgb, var(--ag-prism-iris, #9B72CB) 20%, transparent), transparent 66%),
+    radial-gradient(60% 34% at 50% 106%, color-mix(in srgb, var(--ag-prism-amber, #FBBC04) 10%, transparent), transparent 65%);
+  transition: opacity 0.35s ease;
+}
+
+html[data-ag-cs-theme="light"] #ag-prism-m-aura {
+  opacity: calc(0.55 * var(--ag-ambient-mul, 0.7));
+}
+
+html[data-ag-prism-wp="1"] #ag-prism-m-aura {
+  opacity: calc(0.28 * var(--ag-ambient-mul, 0.7));
+}
+
+html[data-ag-cs-style] #root {
   position: relative;
   z-index: 1;
 }
 
-html[data-ag-prism-wp="1"] .agy-sheet:not([data-has-browser-hole="true"]),
-html[data-ag-prism-wp="1"] .agy-shell:not([data-has-browser-hole="true"]) {
-  background: color-mix(in srgb, var(--background, #0B0B0E) calc(var(--ag-prism-wp-scrim, 0.45) * 100%), transparent) !important;
+/* Override upstream style.css opaque --_cv canvas when wallpaper is enabled (higher specificity!) */
+html[data-ag-cs-style][data-ag-prism-wp="1"][data-ag-prism-wallpaper="on"],
+html[data-ag-cs-style][data-ag-prism-wp="1"][data-ag-prism-wallpaper="on"] > body:not([data-has-browser-hole="true"]) {
+  background: transparent !important;
+  --_cv: transparent !important;
+  --shell-canvas: transparent !important;
+}
+
+html[data-ag-cs-style][data-ag-prism-wp="1"][data-ag-prism-wallpaper="on"]:not([data-ag-cs-palette="_none"]) :is(
+  #root,
+  .agy-shell,
+  .agy-inset-shell,
+  .agy-sheet,
+  .agy-home,
+  [data-ag-cs-home-sheet="1"],
+  main,
+  .bg-background,
+  .bg-content,
+  .bg-shell
+):not([data-has-browser-hole="true"]) {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+/* Translucent Obsidian Glass surfaces over wallpaper */
+html[data-ag-cs-style][data-ag-prism-wp="1"][data-ag-prism-wallpaper="on"] :is(
+  .agy-titlebar,
+  header
+) {
+  background: color-mix(in srgb, var(--ag-cs-tonal-1, #0D0F14) 58%, transparent) !important;
+  backdrop-filter: blur(14px) saturate(1.35) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(1.35) !important;
+  border-bottom: 1px solid var(--ag-cs-border-1, rgba(255, 255, 255, 0.08)) !important;
+}
+
+html[data-ag-cs-style][data-ag-prism-wp="1"][data-ag-prism-wallpaper="on"] :is(
+  aside,
+  .agy-sidebar-raised,
+  .bg-sidebar
+) {
+  background: color-mix(in srgb, var(--ag-cs-tonal-0, #08090C) 76%, transparent) !important;
+  backdrop-filter: blur(18px) saturate(1.3) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.3) !important;
+}
+
+/* --- 5B. Desktop Obsidian Prism Visual Fidelity (Glass, Specular, Prism Rim, Bubbles, Code) --- */
+/* Topbar subtle glass even without wallpaper */
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) .agy-titlebar {
+  background: color-mix(in srgb, var(--ag-cs-tonal-1, #0D0F14) 78%, transparent) !important;
+  backdrop-filter: blur(12px) saturate(1.25);
+  -webkit-backdrop-filter: blur(12px) saturate(1.25);
+  border-bottom: 1px solid var(--ag-cs-border-1, rgba(255, 255, 255, 0.07)) !important;
+}
+
+/* Composer Card: Signature Obsidian Prism Refraction Border + Specular Glass */
+html[data-ag-cs-style][data-ag-cs-composer="on"] .surface-composer-card,
+html[data-ag-cs-style][data-ag-cs-composer="on"] .surface-composer {
+  position: relative !important;
+  background: color-mix(in srgb, var(--ag-cs-tonal-2, #13161E) 76%, transparent) !important;
+  backdrop-filter: blur(18px) saturate(1.4) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.4) !important;
+  border: 1px solid color-mix(in srgb, var(--ag-cs-accent, #669DF6) 24%, rgba(255, 255, 255, 0.12)) !important;
+  box-shadow:
+    inset 0 1px 0 var(--ag-cs-specular, rgba(255, 255, 255, 0.12)),
+    0 10px 30px -10px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.03) !important;
+  transition: border-color 0.22s ease, box-shadow 0.25s ease !important;
+}
+
+html[data-ag-cs-style][data-ag-cs-theme="light"][data-ag-cs-composer="on"] .surface-composer-card,
+html[data-ag-cs-style][data-ag-cs-theme="light"][data-ag-cs-composer="on"] .surface-composer {
+  background: color-mix(in srgb, #FFFFFF 82%, transparent) !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 8px 26px -8px rgba(15, 23, 42, 0.16) !important;
+}
+
+html[data-ag-cs-style][data-ag-cs-composer="on"] .surface-composer-card:focus-within,
+html[data-ag-cs-style][data-ag-cs-composer="on"] .surface-composer:focus-within {
+  border-color: color-mix(in srgb, var(--ag-cs-accent, #669DF6) 62%, rgba(255, 255, 255, 0.22)) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 0 0 1px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 32%, transparent),
+    0 12px 34px -8px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 35%, rgba(0, 0, 0, 0.6)) !important;
+}
+
+/* Signature Prism Rainbow Top Edge Highlight on Composer */
+html[data-ag-cs-style][data-ag-cs-composer="on"] .surface-composer-card::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 0;
+  height: 1.5px;
+  border-radius: 99px;
+  pointer-events: none;
+  opacity: calc(0.72 * var(--ag-ambient-mul, 0.7));
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--ag-prism-cobalt, #4285F4) 22%,
+    var(--ag-prism-iris, #9B72CB) 48%,
+    var(--ag-prism-coral, #EA4335) 74%,
+    var(--ag-prism-amber, #FBBC04) 88%,
+    transparent 100%
+  );
+}
+
+/* User Message Bubbles: Obsidian Tinted Specular Glass */
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is(.agy-user-bubble, .agy-user-bubble-frame, .agy-user-bubble-tinted) {
+  background: color-mix(in srgb, var(--ag-cs-tonal-3, #1A1E29) 74%, color-mix(in srgb, var(--ag-cs-accent, #669DF6) 14%, transparent)) !important;
+  border: 1px solid color-mix(in srgb, var(--ag-cs-accent, #669DF6) 22%, rgba(255, 255, 255, 0.10)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 6px 18px -6px rgba(0, 0, 0, 0.38) !important;
+  backdrop-filter: blur(12px) saturate(1.25);
+  -webkit-backdrop-filter: blur(12px) saturate(1.25);
+}
+
+html[data-ag-cs-style][data-ag-cs-theme="light"]:not([data-ag-cs-palette="host"]) :is(.agy-user-bubble, .agy-user-bubble-frame, .agy-user-bubble-tinted) {
+  background: color-mix(in srgb, var(--ag-cs-bubble, #EAF1FB) 84%, transparent) !important;
+  border: 1px solid rgba(15, 23, 42, 0.10) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 14px -4px rgba(15, 23, 42, 0.10) !important;
+}
+
+/* Cards, Callouts, Dialogs & Overlays: Elevated Obsidian Glass */
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is(.agy-card, .agy-callout, .agy-takeover-card, .agy-tip-card) {
+  background: color-mix(in srgb, var(--ag-cs-tonal-2, #13161E) 76%, transparent) !important;
+  border: 1px solid var(--ag-cs-border-1, rgba(255, 255, 255, 0.09)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 24px -8px rgba(0, 0, 0, 0.45) !important;
+  backdrop-filter: blur(12px) saturate(1.2);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
+}
+
+html[data-ag-cs-style][data-ag-cs-theme="light"]:not([data-ag-cs-palette="host"]) :is(.agy-card, .agy-callout, .agy-takeover-card, .agy-tip-card) {
+  background: color-mix(in srgb, #FFFFFF 84%, transparent) !important;
+  border-color: rgba(15, 23, 42, 0.10) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 6px 20px -6px rgba(15, 23, 42, 0.12) !important;
+}
+
+/* Code Blocks: Deep Obsidian Well with Specular Top Rim */
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) pre {
+  background: color-mix(in srgb, var(--ag-cs-tonal-0, #08090C) 82%, transparent) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 6px 18px -6px rgba(0, 0, 0, 0.45) !important;
+}
+
+html[data-ag-cs-style][data-ag-cs-theme="light"]:not([data-ag-cs-palette="host"]) pre {
+  background: color-mix(in srgb, var(--ag-cs-tonal-1, #F4F7FB) 88%, transparent) !important;
+  border-color: rgba(15, 23, 42, 0.11) !important;
+}
+
+/* Send Button & Floating Scroll-to-Bottom Pill */
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) .agy-send-button {
+  box-shadow: 0 0 14px -2px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 55%, transparent) !important;
+  transition: transform 0.15s cubic-bezier(0.34, 1.4, 0.64, 1), box-shadow 0.2s ease !important;
+}
+
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) .agy-send-button:active {
+  transform: scale(0.92) !important;
+}
+
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) .agy-scroll-bottom {
+  background: color-mix(in srgb, var(--ag-cs-tonal-3, #1A1E29) 82%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--ag-cs-accent, #669DF6) 30%, rgba(255, 255, 255, 0.14)) !important;
+  backdrop-filter: blur(12px) saturate(1.3) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(1.3) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 6px 18px rgba(0, 0, 0, 0.4) !important;
+}
+
+/* Sidebar Active Row Glow Accent Bar */
+html[data-ag-cs-style][data-ag-cs-sidebar="on"] .agy-sidebar-row[aria-current="page"],
+html[data-ag-cs-style][data-ag-cs-sidebar="on"] .agy-sidebar-row[data-selected="true"] {
+  position: relative;
+  background: color-mix(in srgb, var(--ag-cs-accent, #669DF6) 16%, transparent) !important;
+  box-shadow: inset 3px 0 0 var(--ag-cs-accent, #669DF6) !important;
 }
 
 /* --- 6. Lightweight Stream Ink Fade --- */
