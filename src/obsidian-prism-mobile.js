@@ -44,6 +44,14 @@
     wpOpacity: 65,             // 10..100
     wpBlur: 0,                 // 0..16
     wpScrim: 35,               // 0..85
+    glassAlpha: 14,            // 0..50 (%)
+    glassBlur: 20,             // 0..30 (px)
+    glassRim: 70,              // 0..100 (%)
+    glassTextShadow: 60,       // 0..100 (%)
+    modelBtnStyle: 'transparent', // transparent | glass
+    quotaVial: true,
+    scrollArrows: true,
+    composerPrismAnim: true,
     trMode: 'off',             // off | bilingual | immersive
     trBaseUrl: 'https://api.openai.com/v1',
     trApiKey: '',
@@ -100,7 +108,23 @@
       trLang: '目标语言',
       trTest: '测试连通性',
       trClearCache: '清空翻译缓存',
-      secExtras: '移动端增强功能',
+      secGlass: '液态玻璃微调',
+      glassAlpha: '气泡/卡片暗底不透明度',
+      glassBlur: '毛玻璃模糊强度',
+      glassRim: '边缘折射高光强度',
+      glassTextShadow: '正文文字阴影强度',
+      resetGlass: '恢复默认视觉参数',
+      toastGlassReset: '已恢复默认液态玻璃参数',
+      modelBtnStyle: '模型选择按钮样式',
+      modelBtnTransparent: '纯透明融入',
+      modelBtnGlass: '轻薄冰晶玻璃',
+      quotaVial: '迷你发光「浅水试管」',
+      quotaVialSub: '将原生上下文圆环改造为发光液位试管，关闭后恢复原生样式',
+      scrollArrows: '右侧极简滚动箭头 ↑/↓',
+      scrollArrowsSub: '控制右侧回顶/回底悬浮裸箭头的显示与隐藏',
+      composerPrismAnim: '输入框棱镜流光动效',
+      composerPrismAnimSub: '聚焦与生成时播放四色流光呼吸边，关闭后改为静态细边更省电',
+      secExtras: '移动端功能开关',
       streamFade: '流式输出墨水淡入',
       streamFadeSub: 'AI 回复逐段柔和浮现',
       pixelCat: '像素小猫宠物',
@@ -218,7 +242,23 @@
       trLang: 'Target Language',
       trTest: 'Test Connection',
       trClearCache: 'Clear Cache',
-      secExtras: 'Mobile Extras',
+      secGlass: 'Liquid Glass Tuning',
+      glassAlpha: 'Bubble / Card Dark Opacity',
+      glassBlur: 'Glass Blur Radius',
+      glassRim: 'Edge Refraction Highlight',
+      glassTextShadow: 'Text Shadow Strength',
+      resetGlass: 'Reset Visual Defaults',
+      toastGlassReset: 'Liquid glass parameters reset',
+      modelBtnStyle: 'Model Selector Button Style',
+      modelBtnTransparent: 'Seamless Transparent',
+      modelBtnGlass: 'Ice-Crystal Glass',
+      quotaVial: 'Glowing Shallow-Water Vial',
+      quotaVialSub: 'Morph native context ring into glowing liquid vial',
+      scrollArrows: 'Right Minimal Scroll Arrows ↑/↓',
+      scrollArrowsSub: 'Show or hide minimal floating up/down arrows',
+      composerPrismAnim: 'Composer Prism Flow Animation',
+      composerPrismAnimSub: 'Animated 4-color rim when focused or generating (static when off)',
+      secExtras: 'Mobile Feature Toggles',
       streamFade: 'Stream Ink Fade-In',
       streamFadeSub: 'Soft fade-in as AI responses stream',
       pixelCat: 'Pixel Cat Companion',
@@ -575,7 +615,18 @@
     html.setAttribute('data-ag-prism-perf', cfg.perfMode === 'battery' ? 'battery' : 'quality');
     html.setAttribute('data-ag-prism-compact', cfg.compactMode ? '1' : '0');
     html.setAttribute('data-ag-prism-live-think', cfg.liveThinkingBox !== false ? '1' : '0');
+    html.setAttribute('data-ag-pm-model-btn', cfg.modelBtnStyle === 'glass' ? 'glass' : 'transparent');
+    html.setAttribute('data-ag-pm-scroll-arrows', cfg.scrollArrows === false ? '0' : '1');
+    html.setAttribute('data-ag-pm-composer-anim', cfg.composerPrismAnim === false ? '0' : '1');
     html.style.setProperty('--ag-ambient-mul', String(cfg.ambient || '0.85'));
+    var gAlpha = cfg.glassAlpha !== undefined && cfg.glassAlpha !== null ? Number(cfg.glassAlpha) : 14;
+    var gBlur = cfg.glassBlur !== undefined && cfg.glassBlur !== null ? Number(cfg.glassBlur) : 20;
+    var gRim = cfg.glassRim !== undefined && cfg.glassRim !== null ? Number(cfg.glassRim) : 70;
+    var gTsh = cfg.glassTextShadow !== undefined && cfg.glassTextShadow !== null ? Number(cfg.glassTextShadow) : 60;
+    html.style.setProperty('--ag-glass-alpha', (Math.max(0, Math.min(50, gAlpha)) / 100).toFixed(3));
+    html.style.setProperty('--ag-glass-blur', Math.max(0, Math.min(30, gBlur)) + 'px');
+    html.style.setProperty('--ag-glass-rim', (Math.max(0, Math.min(100, gRim)) / 100).toFixed(2));
+    html.style.setProperty('--ag-glass-tsh', (Math.max(0, Math.min(100, gTsh)) / 100).toFixed(2));
 
     var scale = Math.max(85, Math.min(130, Number(cfg.fontScale) || 100)) / 100;
     if (scale !== 1) {
@@ -854,6 +905,11 @@
   }
 
   function syncQuotaVial() {
+    if (cfg.quotaVial === false) {
+      document.querySelectorAll('.ag-pm-vial').forEach(function (n) { n.remove(); });
+      document.querySelectorAll('.ag-pm-vial-host').forEach(function (n) { n.classList.remove('ag-pm-vial-host'); });
+      return;
+    }
     var hosts = document.querySelectorAll('[data-testid="context-usage-indicator"]');
     for (var i = 0; i < hosts.length; i++) {
       var host = hosts[i];
@@ -2015,6 +2071,37 @@
       }));
       body.appendChild(secL);
 
+      // Liquid Glass Live Tuning
+      var secG = el('div', 'ag-pm-section');
+      secG.appendChild(el('div', 'ag-pm-sec-title', t('secGlass')));
+      secG.appendChild(makeSliderRow(t('glassAlpha'), 0, 50, 1, cfg.glassAlpha !== undefined ? cfg.glassAlpha : 14, '%', function (v) {
+        cfg.glassAlpha = v; saveConfig(); applyThemeAndStyles();
+      }));
+      secG.appendChild(makeSliderRow(t('glassBlur'), 0, 30, 1, cfg.glassBlur !== undefined ? cfg.glassBlur : 20, 'px', function (v) {
+        cfg.glassBlur = v; saveConfig(); applyThemeAndStyles();
+      }));
+      secG.appendChild(makeSliderRow(t('glassRim'), 0, 100, 2, cfg.glassRim !== undefined ? cfg.glassRim : 70, '%', function (v) {
+        cfg.glassRim = v; saveConfig(); applyThemeAndStyles();
+      }));
+      secG.appendChild(makeSliderRow(t('glassTextShadow'), 0, 100, 2, cfg.glassTextShadow !== undefined ? cfg.glassTextShadow : 60, '%', function (v) {
+        cfg.glassTextShadow = v; saveConfig(); applyThemeAndStyles();
+      }));
+      var rstGlassBtn = el('button', 'ag-pm-btn', t('resetGlass'));
+      rstGlassBtn.style.marginTop = '8px';
+      rstGlassBtn.style.width = '100%';
+      rstGlassBtn.addEventListener('click', function () {
+        cfg.glassAlpha = 14;
+        cfg.glassBlur = 20;
+        cfg.glassRim = 70;
+        cfg.glassTextShadow = 60;
+        saveConfig();
+        applyThemeAndStyles();
+        renderSheet();
+        showToast(t('toastGlassReset'));
+      });
+      secG.appendChild(rstGlassBtn);
+      body.appendChild(secG);
+
     } else if (activeTab === 'wallpaper') {
       var secW = el('div', 'ag-pm-section');
       secW.appendChild(el('div', 'ag-pm-sec-title', t('secWp')));
@@ -2147,27 +2234,34 @@
     } else {
       var secE = el('div', 'ag-pm-section');
       secE.appendChild(el('div', 'ag-pm-sec-title', t('secExtras')));
-      secE.appendChild(makeToggleRow(t('desktopEngine'), t('desktopEngineSub'), cfg.desktopEngine !== false, function (v) {
-        cfg.desktopEngine = v; saveConfig();
-        if (v) {
-          bootDesktopEngine(true);
-        } else if (typeof window.__AG_PRISM_DESTROY_DESKTOP__ === 'function') {
-          window.__AG_PRISM_DESTROY_DESKTOP__();
-          applyThemeAndStyles();
-        }
-        renderSheet();
-      }));
-      secE.appendChild(makeToggleRow(t('streamFade'), t('streamFadeSub'), cfg.streamFade, function (v) {
-        cfg.streamFade = v; saveConfig(); renderSheet();
-      }));
-      secE.appendChild(makeToggleRow(t('pixelCat'), t('pixelCatSub'), cfg.pixelCat, function (v) {
-        cfg.pixelCat = v; saveConfig(); applyExtrasVisibility(); renderSheet();
-      }));
-      secE.appendChild(makeToggleRow(t('slashBar'), t('slashBarSub'), cfg.slashBar, function (v) {
-        cfg.slashBar = v; saveConfig(); applyExtrasVisibility(); renderSheet();
-      }));
+
+      // Model Selector Button Style (2-option pill)
+      secE.appendChild(el('div', 'ag-pm-row-sub', t('modelBtnStyle')));
+      var mbRow = el('div', 'ag-pm-pill-row');
+      mbRow.style.marginBottom = '10px';
+      [
+        ['transparent', t('modelBtnTransparent')],
+        ['glass', t('modelBtnGlass')]
+      ].forEach(function (opt) {
+        var b = el('button', 'ag-pm-chip' + ((cfg.modelBtnStyle || 'transparent') === opt[0] ? ' active' : ''), opt[1]);
+        b.addEventListener('click', function () {
+          cfg.modelBtnStyle = opt[0]; saveConfig(); applyThemeAndStyles(); renderSheet();
+        });
+        mbRow.appendChild(b);
+      });
+      secE.appendChild(mbRow);
+
       secE.appendChild(makeToggleRow(t('quickEffortBar'), t('quickEffortBarSub'), !!cfg.quickEffortBar, function (v) {
         cfg.quickEffortBar = v; saveConfig(); syncQuickEffortBar(); renderSheet();
+      }));
+      secE.appendChild(makeToggleRow(t('quotaVial'), t('quotaVialSub'), cfg.quotaVial !== false, function (v) {
+        cfg.quotaVial = v; saveConfig(); syncQuotaVial(); renderSheet();
+      }));
+      secE.appendChild(makeToggleRow(t('scrollArrows'), t('scrollArrowsSub'), cfg.scrollArrows !== false, function (v) {
+        cfg.scrollArrows = v; saveConfig(); applyThemeAndStyles(); renderSheet();
+      }));
+      secE.appendChild(makeToggleRow(t('composerPrismAnim'), t('composerPrismAnimSub'), cfg.composerPrismAnim !== false, function (v) {
+        cfg.composerPrismAnim = v; saveConfig(); applyThemeAndStyles(); renderSheet();
       }));
       secE.appendChild(makeToggleRow(t('liveThinkingBox'), t('liveThinkingBoxSub'), cfg.liveThinkingBox !== false, function (v) {
         cfg.liveThinkingBox = v; saveConfig(); applyNativeVerboseThinking(v); applyThemeAndStyles();
@@ -2179,6 +2273,16 @@
       diagEl.style.marginBottom = '8px';
       diagEl.style.opacity = '0.82';
       secE.appendChild(diagEl);
+
+      secE.appendChild(makeToggleRow(t('streamFade'), t('streamFadeSub'), cfg.streamFade, function (v) {
+        cfg.streamFade = v; saveConfig(); renderSheet();
+      }));
+      secE.appendChild(makeToggleRow(t('pixelCat'), t('pixelCatSub'), cfg.pixelCat, function (v) {
+        cfg.pixelCat = v; saveConfig(); applyExtrasVisibility(); renderSheet();
+      }));
+      secE.appendChild(makeToggleRow(t('slashBar'), t('slashBarSub'), cfg.slashBar, function (v) {
+        cfg.slashBar = v; saveConfig(); applyExtrasVisibility(); renderSheet();
+      }));
       body.appendChild(secE);
 
       if (window.__AG_PRISM_HOT__) {
