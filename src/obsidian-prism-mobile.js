@@ -15,8 +15,11 @@
   var FAB_POS_KEY = 'ag_prism_mobile_fab_pos_v1';
   var IDB_NAME = 'agPrismMobileDB';
   var IDB_STORE = 'kv';
-  var VERSION = 'v1.2-android';
+  var VERSION = 'v1.3-android';
   var BUILD_TS = '__PRISM_BUILD_TS__';
+  if (BUILD_TS.indexOf('__PRISM_') === 0 && window.__AG_PRISM_HOT__ && window.__AG_PRISM_HOT__.buildTs) {
+    BUILD_TS = window.__AG_PRISM_HOT__.buildTs;
+  }
 
   var DEFAULT_CFG = {
     themePreset: 'obsidian',   // obsidian | warm | oled | crystal | alabaster | host
@@ -102,7 +105,19 @@
       slashBar: '快捷指令浮条',
       slashBarSub: '一键输入 /compact、/plan、/btw 与顶底跳转',
       secSystem: '配置与系统',
-      secUpdate: '客户端一键升级（云端直更）',
+      secHot: '插件实时热加载（免重装 APK）',
+      hotModeBuiltin: '当前运行：APK 内置稳定版',
+      hotModeLocal: '当前运行：手机本地实时插件',
+      hotModeCloud: '当前运行：云端热更新插件',
+      hotReloadLocal: '⚡ 本地实时热重载',
+      hotReloadCloud: '☁️ 云端极速热更 (~50KB)',
+      hotResetBuiltin: '恢复内置稳定版',
+      hotLoading: '正在热加载最新插件...',
+      hotOkLocal: '已实时加载手机本地插件！',
+      hotOkCloud: '已热更新到 GitHub 最新皮肤！',
+      hotOkReset: '已切回内置稳定版',
+      hotFail: '热加载失败：',
+      secUpdate: '完整底包升级（仅底包大更新时用）',
       updRepoLabel: '你的 GitHub 仓库（格式：用户名/仓库名）',
       updCheck: '检查新版本',
       updInstall: '一键下载升级',
@@ -196,7 +211,19 @@
       slashBar: 'Quick Slash Bar',
       slashBarSub: '1-tap /compact, /plan, /btw & scroll',
       secSystem: 'Config & System',
-      secUpdate: '1-Tap Cloud Update',
+      secHot: 'Live Plugin Hot-Reload (No APK Reinstall)',
+      hotModeBuiltin: 'Active: Built-in APK bundle',
+      hotModeLocal: 'Active: Local live plugin',
+      hotModeCloud: 'Active: Cloud hot-updated plugin',
+      hotReloadLocal: '⚡ Local Hot-Reload',
+      hotReloadCloud: '☁️ Cloud Skin Update (~50KB)',
+      hotResetBuiltin: 'Reset to Built-in',
+      hotLoading: 'Hot-reloading plugin...',
+      hotOkLocal: 'Local live plugin loaded!',
+      hotOkCloud: 'Cloud skin hot-updated!',
+      hotOkReset: 'Reverted to built-in bundle',
+      hotFail: 'Hot-reload failed: ',
+      secUpdate: 'Full Base APK Update',
       updRepoLabel: 'Your GitHub Repo (owner/repo)',
       updCheck: 'Check Updates',
       updInstall: 'Download & Upgrade',
@@ -258,6 +285,9 @@
 
   function getConfiguredUpdateRepo() {
     var r = String(cfg.updateRepo || '').trim();
+    if (!r || r === '__PRISM_DEFAULT_UPDATE_REPO__') {
+      r = (window.__AG_PRISM_HOT__ && window.__AG_PRISM_HOT__.defaultRepo) || '';
+    }
     if (!r || r === '__PRISM_DEFAULT_UPDATE_REPO__') return '';
     return r.replace(/^https?:\/\/github\.com\//i, '').replace(/\/+$/, '');
   }
@@ -699,6 +729,9 @@
 
   /* --- Stream Fade + Thought Observer --- */
   var scanTimer = null;
+  var activeMo = null;
+  var activeTimers = [];
+  var activeCleanups = [];
   function installObservers() {
     var mo = new MutationObserver(function (mutations) {
       if (cfg.streamFade) {
@@ -720,13 +753,19 @@
       }
     });
     mo.observe(document.body, { childList: true, subtree: true });
+    activeMo = mo;
 
     // Watch system dark/light changes
     if (window.matchMedia) {
       var mq = window.matchMedia('(prefers-color-scheme: dark)');
       var onChange = function () { if (cfg.followSystem) applyThemeAndStyles(); };
-      if (mq.addEventListener) mq.addEventListener('change', onChange);
-      else if (mq.addListener) mq.addListener(onChange);
+      if (mq.addEventListener) {
+        mq.addEventListener('change', onChange);
+        activeCleanups.push(function () { mq.removeEventListener('change', onChange); });
+      } else if (mq.addListener) {
+        mq.addListener(onChange);
+        activeCleanups.push(function () { mq.removeListener(onChange); });
+      }
     }
 
     // Auto-hide floating widgets when soft keyboard opens
@@ -742,8 +781,10 @@
     }
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', updateKbState, { passive: true });
+      activeCleanups.push(function () { window.visualViewport.removeEventListener('resize', updateKbState); });
     }
     window.addEventListener('resize', updateKbState, { passive: true });
+    activeCleanups.push(function () { window.removeEventListener('resize', updateKbState); });
   }
 
   /* --- Quick Slash Bar Actions --- */
@@ -862,11 +903,15 @@
     });
     document.body.appendChild(sb);
 
-    // 5. Draggable Edge-Snap Floating Pill
+    // 5. Draggable Edge-Snap Floating Pill (with SVG Long-Press Charge Ring)
     var fab = document.createElement('button');
     fab.id = 'ag-prism-m-fab';
     fab.setAttribute('aria-label', 'Obsidian Prism Dock');
-    fab.innerHTML = createSvgPrismLogo();
+    fab.innerHTML = createSvgPrismLogo()
+      + '<svg class="ag-fab-ring" viewBox="0 0 52 52" aria-hidden="true">'
+      + '<circle class="ag-fab-ring-track" cx="26" cy="26" r="23"></circle>'
+      + '<circle class="ag-fab-ring-prog" cx="26" cy="26" r="23"></circle>'
+      + '</svg>';
     document.body.appendChild(fab);
     initFabDrag(fab);
 
@@ -1379,6 +1424,56 @@
       }));
       body.appendChild(secE);
 
+      if (window.__AG_PRISM_HOT__) {
+        var secHot = el('div', 'ag-pm-section');
+        secHot.appendChild(el('div', 'ag-pm-sec-title', t('secHot')));
+        var hInfo = window.__AG_PRISM_HOT__.getInfo();
+        var modeTxt = hInfo.mode === 'local'
+          ? t('hotModeLocal')
+          : (hInfo.mode === 'cloud' ? t('hotModeCloud') : t('hotModeBuiltin'));
+        if (hInfo.updatedAt) {
+          modeTxt += ' · ' + String(hInfo.updatedAt).slice(0, 16).replace('T', ' ');
+        }
+        var hotStatusEl = el('div', 'ag-pm-status', modeTxt);
+        secHot.appendChild(hotStatusEl);
+
+        var hotBtnRow = el('div', 'ag-pm-btn-row');
+        var localHotBtn = el('button', 'ag-pm-btn primary', t('hotReloadLocal'));
+        localHotBtn.addEventListener('click', function () {
+          hotStatusEl.textContent = t('hotLoading');
+          window.__AG_PRISM_HOT__.reloadFromLocal().then(function () {
+            showToast(t('hotOkLocal'));
+          }).catch(function (err) {
+            hotStatusEl.textContent = t('hotFail') + err.message;
+          });
+        });
+        var cloudHotBtn = el('button', 'ag-pm-btn', t('hotReloadCloud'));
+        cloudHotBtn.addEventListener('click', function () {
+          hotStatusEl.textContent = t('hotLoading');
+          window.__AG_PRISM_HOT__.reloadFromCloud(getConfiguredUpdateRepo()).then(function () {
+            showToast(t('hotOkCloud'));
+          }).catch(function (err) {
+            hotStatusEl.textContent = t('hotFail') + err.message;
+          });
+        });
+        hotBtnRow.appendChild(localHotBtn);
+        hotBtnRow.appendChild(cloudHotBtn);
+        secHot.appendChild(hotBtnRow);
+
+        if (hInfo.mode !== 'builtin') {
+          var resetHotBtn = el('button', 'ag-pm-btn', t('hotResetBuiltin'));
+          resetHotBtn.style.marginTop = '8px';
+          resetHotBtn.style.width = '100%';
+          resetHotBtn.addEventListener('click', function () {
+            window.__AG_PRISM_HOT__.resetToBuiltin().then(function () {
+              showToast(t('hotOkReset'));
+            });
+          });
+          secHot.appendChild(resetHotBtn);
+        }
+        body.appendChild(secHot);
+      }
+
       var secU = el('div', 'ag-pm-section');
       secU.appendChild(el('div', 'ag-pm-sec-title', t('secUpdate')));
       secU.appendChild(el('div', 'ag-pm-row-sub', t('updRepoLabel')));
@@ -1489,6 +1584,35 @@
     sheet.appendChild(body);
   }
 
+  function teardown() {
+    clearTimeout(scanTimer);
+    clearTimeout(toastTimer);
+    clearTimeout(fabIdleTimer);
+    activeTimers.forEach(function (id) { clearTimeout(id); });
+    activeTimers = [];
+    if (activeMo) {
+      try { activeMo.disconnect(); } catch (e) {}
+      activeMo = null;
+    }
+    activeCleanups.forEach(function (fn) { try { fn(); } catch (e) {} });
+    activeCleanups = [];
+    [
+      'ag-prism-m-wallpaper',
+      'ag-prism-m-toast',
+      'ag-prism-m-cat',
+      'ag-prism-m-slashbar',
+      'ag-prism-m-fab',
+      'ag-prism-m-backdrop',
+      'ag-prism-m-sheet',
+      'ag-prism-m-wp-file'
+    ].forEach(function (id) {
+      var node = document.getElementById(id);
+      if (node) node.remove();
+    });
+    window.__AG_PRISM_MOBILE_LOADED__ = false;
+  }
+  window.__AG_PRISM_TEARDOWN__ = teardown;
+
   function boot() {
     mountDom();
     applyThemeAndStyles();
@@ -1500,10 +1624,10 @@
       }
     });
     if (cfg.trMode !== 'off') {
-      setTimeout(scanThoughtBlocks, 1200);
+      activeTimers.push(setTimeout(scanThoughtBlocks, 1200));
     }
     if (getConfiguredUpdateRepo()) {
-      setTimeout(function () { checkCloudUpdate(true); }, 12000);
+      activeTimers.push(setTimeout(function () { checkCloudUpdate(true); }, 12000));
     }
   }
 

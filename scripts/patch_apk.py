@@ -22,6 +22,7 @@ def main():
     upstream_css_path = os.path.join(root, "upstream", "obsidian-prism", "style.css")
     mobile_css_path = os.path.join(root, "src", "obsidian-prism-mobile.css")
     mobile_js_path = os.path.join(root, "src", "obsidian-prism-mobile.js")
+    loader_js_path = os.path.join(root, "src", "obsidian-prism-loader.js")
 
     with open(upstream_css_path, "r", encoding="utf-8") as f:
         upstream_css = f.read()
@@ -29,17 +30,22 @@ def main():
         mobile_css = f.read()
     with open(mobile_js_path, "r", encoding="utf-8") as f:
         mobile_js = f.read()
+    with open(loader_js_path, "r", encoding="utf-8") as f:
+        loader_js = f.read()
 
+    build_ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     if github_repo:
         mobile_js = mobile_js.replace("__PRISM_DEFAULT_UPDATE_REPO__", github_repo)
-    build_ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        loader_js = loader_js.replace("__PRISM_DEFAULT_UPDATE_REPO__", github_repo)
     mobile_js = mobile_js.replace("__PRISM_BUILD_TS__", build_ts)
+    loader_js = loader_js.replace("__PRISM_BUILD_TS__", build_ts)
 
     replace_names = {
         "assets/web/index.html",
         "assets/web/obsidian-prism-upstream.css",
         "assets/web/obsidian-prism-mobile.css",
         "assets/web/obsidian-prism-mobile.js",
+        "assets/web/obsidian-prism-loader.js",
     }
 
     with zipfile.ZipFile(in_apk, "r") as zin:
@@ -50,7 +56,7 @@ def main():
             inject_css = (
                 anchor_css
                 + '\n    <link rel="stylesheet" href="./obsidian-prism-upstream.css" />'
-                + '\n    <link rel="stylesheet" href="./obsidian-prism-mobile.css" />'
+                + '\n    <link id="ag-prism-m-builtin-css" rel="stylesheet" href="./obsidian-prism-mobile.css" />'
             )
             if anchor_css in index_html:
                 index_html = index_html.replace(anchor_css, inject_css, 1)
@@ -58,19 +64,19 @@ def main():
                 index_html = index_html.replace(
                     "</head>",
                     '    <link rel="stylesheet" href="./obsidian-prism-upstream.css" />\n'
-                    '    <link rel="stylesheet" href="./obsidian-prism-mobile.css" />\n  </head>',
+                    '    <link id="ag-prism-m-builtin-css" rel="stylesheet" href="./obsidian-prism-mobile.css" />\n  </head>',
                     1,
                 )
 
-        if "obsidian-prism-mobile.js" not in index_html:
+        if "obsidian-prism-loader.js" not in index_html:
             anchor_js = '<script src="./generated/patches/theme_sync.js"></script>'
-            inject_js = anchor_js + '\n    <script defer src="./obsidian-prism-mobile.js"></script>'
+            inject_js = anchor_js + '\n    <script defer src="./obsidian-prism-loader.js"></script>'
             if anchor_js in index_html:
                 index_html = index_html.replace(anchor_js, inject_js, 1)
             else:
                 index_html = index_html.replace(
                     '<script src="./main.js"></script>',
-                    '<script defer src="./obsidian-prism-mobile.js"></script>\n    <script src="./main.js"></script>',
+                    '<script defer src="./obsidian-prism-loader.js"></script>\n    <script src="./main.js"></script>',
                     1,
                 )
 
@@ -92,6 +98,7 @@ def main():
             zout.writestr("assets/web/obsidian-prism-upstream.css", upstream_css.encode("utf-8"), compress_type=zipfile.ZIP_DEFLATED)
             zout.writestr("assets/web/obsidian-prism-mobile.css", mobile_css.encode("utf-8"), compress_type=zipfile.ZIP_DEFLATED)
             zout.writestr("assets/web/obsidian-prism-mobile.js", mobile_js.encode("utf-8"), compress_type=zipfile.ZIP_DEFLATED)
+            zout.writestr("assets/web/obsidian-prism-loader.js", loader_js.encode("utf-8"), compress_type=zipfile.ZIP_DEFLATED)
 
     print(f"Patched APK written to {out_apk}")
 

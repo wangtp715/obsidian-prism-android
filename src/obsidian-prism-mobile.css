@@ -247,7 +247,43 @@ html[data-ag-cs-theme="light"] #ag-prism-m-fab {
 #ag-prism-m-fab.ag-holding {
   transform: scale(0.92);
   opacity: 1 !important;
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 35%, transparent), 0 6px 20px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 28%, transparent), 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+#ag-prism-m-fab .ag-fab-ring {
+  position: absolute;
+  inset: -4px;
+  width: 52px;
+  height: 52px;
+  pointer-events: none;
+  opacity: 0;
+  transform: rotate(-90deg);
+  transition: opacity 0.12s ease;
+}
+
+#ag-prism-m-fab.ag-holding .ag-fab-ring {
+  opacity: 1;
+}
+
+#ag-prism-m-fab .ag-fab-ring-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 2.5;
+}
+
+#ag-prism-m-fab .ag-fab-ring-prog {
+  fill: none;
+  stroke: var(--ag-cs-accent, #669DF6);
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-dasharray: 144.5;
+  stroke-dashoffset: 144.5;
+  transition: stroke-dashoffset 0.08s ease;
+}
+
+#ag-prism-m-fab.ag-holding .ag-fab-ring-prog {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.38s linear;
 }
 
 #ag-prism-m-fab.ag-dragging {
