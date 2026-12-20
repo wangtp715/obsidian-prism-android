@@ -1,0 +1,108 @@
+name: Auto Build Obsidian Prism Android APK
+
+on:
+  schedule:
+    # Check daily at 12:00 Beijing Time (04:00 UTC) for new Antigravity Android releases
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+    inputs:
+      force_rebuild:
+        description: 'Force rebuild even if latest version is already published'
+        required: false
+        default: 'false'
+        type: boolean
+  push:
+    branches: [ main ]
+    paths:
+      - 'src/**'
+      - 'scripts/**'
+      - '.github/workflows/auto-build.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Check latest upstream Antigravity Android release
+        id: upstream
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          JSON=$(curl -fsSL https://api.github.com/repos/Yhoanes/antigravity-android/releases/latest)
+          TAG=$(echo "$JSON" | jq -r '.tag_name')
+          APK_URL=$(echo "$JSON" | jq -r '.assets[] | select(.name | endswith(".apk")) | .browser_download_url' | head -n 1)
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "apk_url=$APK_URL" >> "$GITHUB_OUTPUT"
+
+          EXISTS="false"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            EXISTS="true"
+          fi
+          echo "exists=$EXISTS" >> "$GITHUB_OUTPUT"
+          echo "Upstream tag: $TAG | Already published: $EXISTS"
+
+      - name: Download upstream APK, Obsidian Prism style.css & uber-apk-signer
+        if: steps.upstream.outputs.exists == 'false' || github.event.inputs.force_rebuild == 'true' || github.event_name == 'push'
+        run: |
+          mkdir -p build_tmp dist
+          curl -fSL "${{ steps.upstream.outputs.apk_url }}" -o build_tmp/base.apk
+          curl -fSL "https://raw.githubusercontent.com/RMvdesi/obsidian-prism/main/style.css" -o upstream/obsidian-prism/style.css || true
+          SIGNER_URL=$(curl -fsSL https://api.github.com/repos/patrickfav/uber-apk-signer/releases/latest | jq -r '.assets[] | select(.name | endswith(".jar")) | .browser_download_url' | head -n 1)
+          curl -fSL "$SIGNER_URL" -o build_tmp/uber-apk-signer.jar
+
+      - name: Patch APK with Obsidian Prism Mobile
+        if: steps.upstream.outputs.exists == 'false' || github.event.inputs.force_rebuild == 'true' || github.event_name == 'push'
+        run: |
+          python3 scripts/patch_apk.py build_tmp/base.apk build_tmp/unsigned.apk "${{ github.repository }}"
+
+      - name: Sign & Zipalign APK with permanent keystore
+        if: steps.upstream.outputs.exists == 'false' || github.event.inputs.force_rebuild == 'true' || github.event_name == 'push'
+        env:
+          PRISM_KEYSTORE_B64: ${{ secrets.PRISM_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$PRISM_KEYSTORE_B64" ]; then
+            echo "$PRISM_KEYSTORE_B64" | base64 -d > build_tmp/prism-release.jks
+            java -jar build_tmp/uber-apk-signer.jar \
+              --apks build_tmp/unsigned.apk \
+              --out build_tmp/signed \
+              --allowResign \
+              --ks build_tmp/prism-release.jks \
+              --ksAlias prism_mobile \
+              --ksPass obsidianprism2026 \
+              --ksKeyPass obsidianprism2026
+          else
+            echo "::warning::PRISM_KEYSTORE_B64 secret not set, falling back to debug keystore"
+            java -jar build_tmp/uber-apk-signer.jar \
+              --apks build_tmp/unsigned.apk \
+              --out build_tmp/signed \
+              --allowResign
+          fi
+          SIGNED=$(ls build_tmp/signed/*.apk | head -n 1)
+          TAG="${{ steps.upstream.outputs.tag }}"
+          mv "$SIGNED" "dist/Antigravity-${TAG}-ObsidianPrism-Mobile-signed.apk"
+
+      - name: Publish GitHub Release
+        if: steps.upstream.outputs.exists == 'false' || github.event.inputs.force_rebuild == 'true' || github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.upstream.outputs.tag }}"
+          APK="dist/Antigravity-${TAG}-ObsidianPrism-Mobile-signed.apk"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" \
+              --title "Antigravity ${TAG} + Obsidian Prism Mobile" \
+              --notes "Auto-built from Yhoanes/antigravity-android ${TAG} with Obsidian Prism Mobile pre-injected and signed."
+          fi
