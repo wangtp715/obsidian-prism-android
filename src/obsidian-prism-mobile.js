@@ -1039,30 +1039,103 @@
     }, ms);
   }
 
+  function tagTimelineStepBadges() {
+    var rows = document.querySelectorAll('[data-testid="progress-updates-timeline"] > div, [data-testid="thinking-collapsible-trigger"]');
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (r.dataset.agStepBadged === '1') continue;
+      var txt = (r.textContent || '').trim();
+      if (!txt) continue;
+      var kind = '';
+      var label = '';
+      if (r.getAttribute('data-testid') === 'thinking-collapsible-trigger' || /^(Thought|Thinking|思考)/i.test(txt)) {
+        kind = 'think';
+        label = getLang() === 'zh-CN' ? '思考' : 'Think';
+      } else if (/run_command|Ran command|Running command|执行|终端|command/i.test(txt)) {
+        kind = 'cmd';
+        label = getLang() === 'zh-CN' ? '跑命令' : 'Cmd';
+      } else if (/edit_file|write_file|Edited|Created|修改|写入|diff/i.test(txt)) {
+        kind = 'edit';
+        label = getLang() === 'zh-CN' ? '改代码' : 'Edit';
+      } else if (/read_file|Read |Analyzed|读取|查看/i.test(txt)) {
+        kind = 'read';
+        label = getLang() === 'zh-CN' ? '读文件' : 'Read';
+      }
+      if (!kind) continue;
+      r.dataset.agStepBadged = '1';
+      var badge = document.createElement('span');
+      badge.className = 'ag-pm-step-badge';
+      badge.dataset.kind = kind;
+      badge.textContent = label;
+      r.insertBefore(badge, r.firstChild);
+    }
+  }
+
   function syncLiveThinkingBox() {
     if (cfg.liveThinkingBox === false) return;
-    var triggers = document.querySelectorAll('[data-testid="thinking-collapsible-trigger"]');
     var generating = !!document.querySelector('[data-testid="input-cancel-button"]');
+
+    // Auto-expand thinking triggers & tool-group/progress timeline triggers so steps stay unfolded (DSH style)
+    var triggers = document.querySelectorAll('[data-testid="thinking-collapsible-trigger"], [data-testid="progress-updates-collapsible-trigger"]');
     for (var i = 0; i < triggers.length; i++) {
       var tr = triggers[i];
-      if (!tr.querySelector('.ag-pm-thought-dot')) {
+      if (tr.getAttribute('data-testid') === 'thinking-collapsible-trigger' && !tr.querySelector('.ag-pm-thought-dot')) {
         var dot = document.createElement('span');
         dot.className = 'ag-pm-thought-dot';
         tr.insertBefore(dot, tr.firstChild);
       }
-      // During active generation, auto-expand the latest thinking block once if collapsed
-      if (generating && i === triggers.length - 1 && tr.getAttribute('aria-expanded') === 'false' && tr.dataset.agAutoExp !== '1') {
+      if (generating && tr.getAttribute('aria-expanded') === 'false' && tr.dataset.agAutoExp !== '1') {
         tr.dataset.agAutoExp = '1';
         try { tr.click(); } catch (e) {}
       }
     }
+
+    tagTimelineStepBadges();
+
     if (generating) {
-      var contents = document.querySelectorAll('[data-testid="thinking-collapsible-content"]');
-      if (contents.length) {
-        var last = contents[contents.length - 1];
-        if (last.scrollHeight - last.clientHeight > 4) {
-          last.scrollTop = last.scrollHeight;
+      var scrollers = document.querySelectorAll('[data-testid="thinking-collapsible-content"], [data-testid="progress-updates-timeline"]');
+      for (var j = 0; j < scrollers.length; j++) {
+        var s = scrollers[j];
+        if (s.scrollHeight - s.clientHeight > 4) {
+          s.scrollTop = s.scrollHeight;
         }
+      }
+    }
+  }
+
+  var composerResizeObs = null;
+  var observedComposerEl = null;
+  function syncComposerAnchorPosition() {
+    var card = document.querySelector('.surface-composer-card, .surface-composer');
+    var eb = document.getElementById('ag-prism-m-effort-bar');
+    var cat = document.getElementById('ag-prism-m-cat');
+    if (!card) return;
+
+    // Attach ResizeObserver once per mounted composer element
+    if (typeof ResizeObserver !== 'undefined' && observedComposerEl !== card) {
+      if (composerResizeObs) {
+        try { composerResizeObs.disconnect(); } catch (e) {}
+      }
+      observedComposerEl = card;
+      composerResizeObs = new ResizeObserver(function () {
+        syncComposerAnchorPosition();
+      });
+      composerResizeObs.observe(card);
+    }
+
+    var rect = card.getBoundingClientRect();
+    if (!rect || rect.height <= 0 || rect.top <= 0) return;
+    var vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 800;
+    var bottomOffset = Math.max(0, Math.round(vh - rect.top));
+
+    if (eb) {
+      eb.style.bottom = (bottomOffset + 8) + 'px';
+    }
+    if (cat) {
+      if (rect.height > 155) {
+        cat.classList.add('ag-overlay-hidden');
+      } else {
+        cat.style.bottom = (bottomOffset + 10) + 'px';
       }
     }
   }
@@ -1499,6 +1572,7 @@
       tagScrollButtons();
       padWorkingTextSafely();
       syncOverlayAvoidance();
+      syncComposerAnchorPosition();
       syncQuotaVial();
       syncGeneratingState();
       syncQuickEffortBar();
@@ -2548,6 +2622,11 @@
       try { activeMo.disconnect(); } catch (e) {}
       activeMo = null;
     }
+    if (composerResizeObs) {
+      try { composerResizeObs.disconnect(); } catch (e) {}
+      composerResizeObs = null;
+      observedComposerEl = null;
+    }
     activeCleanups.forEach(function (fn) { try { fn(); } catch (e) {} });
     activeCleanups = [];
     [
@@ -2565,7 +2644,8 @@
       var node = document.getElementById(id);
       if (node) node.remove();
     });
-    document.querySelectorAll('.ag-pm-code-fold-btn, .ag-pm-vial, .ag-pm-thought-dot, .ag-pm-drawer-effort, #ag-pm-eff-stealth').forEach(function (n) { n.remove(); });
+    document.querySelectorAll('.ag-pm-code-fold-btn, .ag-pm-vial, .ag-pm-thought-dot, .ag-pm-step-badge, .ag-pm-drawer-effort, #ag-pm-eff-stealth').forEach(function (n) { n.remove(); });
+    document.querySelectorAll('[data-ag-step-badged]').forEach(function (n) { delete n.dataset.agStepBadged; });
     document.querySelectorAll('[data-ag-pm-working-pill]').forEach(function (n) { n.removeAttribute('data-ag-pm-working-pill'); });
     document.querySelectorAll('.ag-pm-thought-bar').forEach(function (n) {
       n.classList.remove('ag-pm-thought-bar');

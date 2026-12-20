@@ -978,15 +978,78 @@ html[data-ag-cs-style][data-ag-prism-live-think="1"]:not([data-ag-cs-palette="ho
   overflow-y: auto !important;
   -webkit-overflow-scrolling: touch;
   border-radius: 13px !important;
-  background: rgba(10, 13, 22, 0.22) !important;
-  backdrop-filter: blur(16px) saturate(165%) !important;
-  -webkit-backdrop-filter: blur(16px) saturate(165%) !important;
+  background: rgba(10, 13, 22, calc(var(--ag-glass-alpha, 0.14) + 0.08)) !important;
+  backdrop-filter: blur(var(--ag-glass-blur, 20px)) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(var(--ag-glass-blur, 20px)) saturate(165%) !important;
   border: 1px solid rgba(255, 255, 255, 0.10) !important;
   border-left: 2px solid color-mix(in srgb, var(--ag-cs-accent, #669DF6) 65%, rgba(255, 255, 255, 0.2)) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 6px 18px -8px rgba(0, 0, 0, 0.34) !important;
   font-size: 12.5px !important;
   line-height: 1.56 !important;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.54) !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, var(--ag-glass-tsh, 0.60)) !important;
+}
+
+/* DSH-Style Transparent Execution Timeline Card (All Steps + Tool Calls Unfolded) */
+html[data-ag-cs-style][data-ag-prism-live-think="1"]:not([data-ag-cs-palette="host"]) [data-testid="progress-updates-timeline"] {
+  margin: 6px 0 8px !important;
+  padding: 8px 10px !important;
+  max-height: 240px !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 14px !important;
+  background: rgba(10, 13, 22, calc(var(--ag-glass-alpha, 0.14) + 0.06)) !important;
+  backdrop-filter: blur(var(--ag-glass-blur, 20px)) saturate(170%) !important;
+  -webkit-backdrop-filter: blur(var(--ag-glass-blur, 20px)) saturate(170%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 8px 22px -8px rgba(0, 0, 0, 0.38) !important;
+  gap: 6px !important;
+}
+
+html[data-ag-cs-style][data-ag-prism-live-think="1"]:not([data-ag-cs-palette="host"]) [data-testid="progress-updates-collapsible-trigger"] {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 4px 11px !important;
+  border-radius: 10px !important;
+  background: rgba(10, 13, 22, 0.28) !important;
+  backdrop-filter: blur(14px) saturate(155%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(155%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  font-size: 12px !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, var(--ag-glass-tsh, 0.60)) !important;
+}
+
+.ag-pm-step-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  margin-right: 6px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+  background: rgba(102, 157, 246, 0.22);
+  color: #DBEAFE;
+  border: 1px solid rgba(147, 197, 253, 0.28);
+}
+
+.ag-pm-step-badge[data-kind="cmd"] {
+  background: rgba(245, 158, 11, 0.22);
+  color: #FEF3C7;
+  border-color: rgba(252, 211, 77, 0.30);
+}
+
+.ag-pm-step-badge[data-kind="edit"] {
+  background: rgba(52, 211, 153, 0.22);
+  color: #D1FAE5;
+  border-color: rgba(110, 231, 183, 0.30);
+}
+
+.ag-pm-step-badge[data-kind="think"] {
+  background: rgba(167, 139, 250, 0.24);
+  color: #EDE9FE;
+  border-color: rgba(196, 181, 253, 0.32);
 }
 
 .ag-pm-thought-dot {
@@ -1026,7 +1089,7 @@ html[data-ag-cs-style][data-ag-prism-live-think="1"]:not([data-ag-cs-palette="ho
   -webkit-backdrop-filter: blur(18px) saturate(175%);
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 20px -6px rgba(0, 0, 0, 0.48);
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition: opacity 0.2s ease, transform 0.2s ease, bottom 0.12s ease-out;
   touch-action: none;
   user-select: none;
 }
