@@ -1849,7 +1849,18 @@
   }
 
   function openSheet() {
-    renderSheet();
+    try {
+      renderSheet();
+    } catch (err) {
+      var sh = document.getElementById('ag-prism-m-sheet');
+      if (sh) {
+        sh.innerHTML = '<div style="padding:20px;color:#FCA5A5;font-size:13px;">面板渲染异常: ' + String(err && err.message || err) + '<br><br><button id="ag-pm-emergency-reload" style="padding:8px 14px;border-radius:10px;background:#3B82F6;color:#fff;border:0;">⚡ 立即本地热重载修复</button></div>';
+        var eb = document.getElementById('ag-pm-emergency-reload');
+        if (eb && window.__AG_PRISM_HOT__) {
+          eb.onclick = function () { window.__AG_PRISM_HOT__.reloadFromLocal(); };
+        }
+      }
+    }
     document.getElementById('ag-prism-m-backdrop').classList.add('open');
     document.getElementById('ag-prism-m-sheet').classList.add('open');
     syncOverlayAvoidance();
@@ -2074,16 +2085,16 @@
       // Liquid Glass Live Tuning
       var secG = el('div', 'ag-pm-section');
       secG.appendChild(el('div', 'ag-pm-sec-title', t('secGlass')));
-      secG.appendChild(makeSliderRow(t('glassAlpha'), 0, 50, 1, cfg.glassAlpha !== undefined ? cfg.glassAlpha : 14, '%', function (v) {
+      secG.appendChild(makeRangeRow(t('glassAlpha'), 0, 50, 1, cfg.glassAlpha !== undefined ? cfg.glassAlpha : 14, '%', function (v) {
         cfg.glassAlpha = v; saveConfig(); applyThemeAndStyles();
       }));
-      secG.appendChild(makeSliderRow(t('glassBlur'), 0, 30, 1, cfg.glassBlur !== undefined ? cfg.glassBlur : 20, 'px', function (v) {
+      secG.appendChild(makeRangeRow(t('glassBlur'), 0, 30, 1, cfg.glassBlur !== undefined ? cfg.glassBlur : 20, 'px', function (v) {
         cfg.glassBlur = v; saveConfig(); applyThemeAndStyles();
       }));
-      secG.appendChild(makeSliderRow(t('glassRim'), 0, 100, 2, cfg.glassRim !== undefined ? cfg.glassRim : 70, '%', function (v) {
+      secG.appendChild(makeRangeRow(t('glassRim'), 0, 100, 2, cfg.glassRim !== undefined ? cfg.glassRim : 70, '%', function (v) {
         cfg.glassRim = v; saveConfig(); applyThemeAndStyles();
       }));
-      secG.appendChild(makeSliderRow(t('glassTextShadow'), 0, 100, 2, cfg.glassTextShadow !== undefined ? cfg.glassTextShadow : 60, '%', function (v) {
+      secG.appendChild(makeRangeRow(t('glassTextShadow'), 0, 100, 2, cfg.glassTextShadow !== undefined ? cfg.glassTextShadow : 60, '%', function (v) {
         cfg.glassTextShadow = v; saveConfig(); applyThemeAndStyles();
       }));
       var rstGlassBtn = el('button', 'ag-pm-btn', t('resetGlass'));
