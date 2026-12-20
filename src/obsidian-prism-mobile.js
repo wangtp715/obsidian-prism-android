@@ -31,8 +31,8 @@
     fontScale: 100,            // 90..125
     cjkTypo: true,
     compactMode: false,
-    perfMode: 'quality',       // quality (desktop glass blur) | battery (no blur, 120Hz)
-    desktopEngine: true,       // Run full official desktop Obsidian Prism v1.1.1 engine
+    perfMode: 'quality',       // quality (mobile obsidian glass) | battery (no blur, 120Hz)
+    desktopEngine: false,      // Disabled by default: use mobile-first portrait Obsidian Prism engine
     ambient: '0.85',           // 0 | 0.35 | 0.7 | 0.85 | 1
     haptics: true,
     streamFade: true,
@@ -409,17 +409,18 @@
       if (raw) {
         var parsed = JSON.parse(raw);
         var merged = Object.assign({}, DEFAULT_CFG, parsed);
-        if (!parsed._v14GlassMigrated) {
+        if (!parsed._v15MobileFirst) {
+          merged.desktopEngine = false;
           merged.perfMode = 'quality';
           if (merged.wpOpacity === 34) merged.wpOpacity = 65;
           if (merged.wpScrim === 45) merged.wpScrim = 35;
-          merged._v14GlassMigrated = true;
+          merged._v15MobileFirst = true;
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(merged)); } catch (e2) {}
         }
         return merged;
       }
     } catch (e) {}
-    return Object.assign({}, DEFAULT_CFG, { _v14GlassMigrated: true });
+    return Object.assign({}, DEFAULT_CFG, { _v15MobileFirst: true });
   }
 
   function saveConfig() {
@@ -1773,6 +1774,15 @@
   window.__AG_PRISM_TEARDOWN__ = teardown;
 
   function boot() {
+    // Ensure any previous desktop-engine leftover DOM/styles are fully cleaned up
+    if (typeof window.__AG_PRISM_DESTROY_DESKTOP__ === 'function') {
+      try { window.__AG_PRISM_DESTROY_DESKTOP__(); } catch (e) {}
+    }
+    ['ag-cs-style-el', 'ag-prism-codex-flow-css', 'ag-prism-inline-diff-css'].forEach(function (id) {
+      var n = document.getElementById(id);
+      if (n) n.remove();
+    });
+    document.querySelectorAll('.ag-cs-ripple-host, .ag-cs-conv-aura-host, .ag-cs-prism-rim-cv').forEach(function (n) { n.remove(); });
     mountDom();
     applyThemeAndStyles();
     installObservers();
@@ -1782,7 +1792,7 @@
         applyWallpaper();
       }
     });
-    if (cfg.desktopEngine !== false) {
+    if (cfg.desktopEngine === true) {
       activeTimers.push(setTimeout(function () { bootDesktopEngine(false); }, 180));
     }
     if (cfg.trMode !== 'off') {
