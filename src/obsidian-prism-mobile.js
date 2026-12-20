@@ -784,7 +784,7 @@
   }
 
   function renderTranslationOnEl(el, translated) {
-    if (!document.contains(el)) return;
+    if (cfg.trMode === 'off' || !document.contains(el)) return;
     var box = el.parentElement && el.parentElement.querySelector(':scope > .ag-prism-m-tr-box[data-for="' + el.getAttribute('data-ag-pm-tr-id') + '"]');
     if (!box) {
       box = document.createElement('div');
@@ -808,22 +808,32 @@
     }
   }
 
+  function clearRenderedTranslations() {
+    document.querySelectorAll('.ag-prism-m-tr-box').forEach(function (b) { b.remove(); });
+    document.querySelectorAll('.ag-prism-m-tr-hidden').forEach(function (e) { e.classList.remove('ag-prism-m-tr-hidden'); });
+    document.querySelectorAll('[data-ag-pm-tr-key]').forEach(function (e) { e.removeAttribute('data-ag-pm-tr-key'); });
+  }
+
   var trIdSeq = 0;
   function scanThoughtBlocks() {
     if (cfg.trMode === 'off') {
-      document.querySelectorAll('.ag-prism-m-tr-box').forEach(function (b) { b.remove(); });
-      document.querySelectorAll('.ag-prism-m-tr-hidden').forEach(function (e) { e.classList.remove('ag-prism-m-tr-hidden'); });
+      trQueue = [];
+      clearRenderedTranslations();
       return;
     }
     var selectors = [
       '[data-testid*="thought"]:not(.ag-prism-m-tr-box)',
       '[data-testid*="thinking"]:not(.ag-prism-m-tr-box)',
-      '[data-testid*="reasoning"]:not(.ag-prism-m-tr-box)'
+      '[data-testid*="reasoning"]:not(.ag-prism-m-tr-box)',
+      '.ag-pm-dsh-card .ag-pm-dsh-item-text:not(.ag-prism-m-tr-box)'
     ].join(',');
     var nodes = document.querySelectorAll(selectors);
     nodes.forEach(function (el) {
       if (el.closest('#ag-prism-m-sheet')) return;
-      var text = (el.innerText || '').trim();
+      var isDshText = el.classList && el.classList.contains('ag-pm-dsh-item-text');
+      // Use dataset/textContent so collapsed cards or immersive-hidden originals remain readable
+      var raw = (el.dataset && el.dataset.agPmTrRaw) || el.textContent || el.innerText || '';
+      var text = String(raw).trim();
       if (text.length < 24 || text.length > 6000) return;
       var key = cfg.trTargetLang + ':' + hashText(text);
       if (!el.getAttribute('data-ag-pm-tr-id')) {
@@ -833,6 +843,14 @@
         el.setAttribute('data-ag-pm-tr-key', key);
         renderTranslationOnEl(el, trCache[key]);
         return;
+      }
+      // For DSH thinking text: wait until settled/finished, and for collapsed historical turns translate on-demand when expanded
+      if (isDshText) {
+        if (el.getAttribute('data-ag-pm-tr-ready') === '0') return;
+        var hostCard = el.closest('.ag-pm-dsh-card');
+        if (hostCard && hostCard.classList.contains('collapsed') && hostCard.getAttribute('data-ag-dsh-latest') !== '1') {
+          return;
+        }
       }
       if (el.getAttribute('data-ag-pm-tr-key') === key) return;
       if (!cfg.trApiKey && !/localhost|127\.0\.0\.1/i.test(cfg.trBaseUrl || '')) return;
@@ -1261,51 +1279,73 @@
     }
   }
 
-  var dshCardCollapsed = true;
-  var dshUserToggled = false;
   var wasGeneratingPrev = false;
-  var lastDshSignature = '';
-  var lastDshStats = { found: false, total: 0, thinks: 0, tools: 0, source: '' };
+  var lastDshStats = { found: false, total: 0, thinks: 0, tools: 0, source: '', turnKey: '' };
 
-  function mountDshCardInFlow(card) {
-    if (!card) return;
-    var userBubbles = document.querySelectorAll('[data-testid="user-input-step"], .agy-user-bubble');
-    var lastUser = userBubbles.length ? userBubbles[userBubbles.length - 1] : null;
+  function clearAllDshCards() {
+    document.querySelectorAll('.ag-pm-dsh-card, #ag-prism-m-dsh-card').forEach(function (c) { c.remove(); });
+    document.querySelectorAll('[data-ag-pm-has-dsh]').forEach(function (n) { n.removeAttribute('data-ag-pm-has-dsh'); });
+    document.documentElement.removeAttribute('data-ag-pm-dsh-active');
+  }
 
-    // 1. Prefer the latest AI reply container belonging to the current turn (after last user bubble)
-    var agentNodes = document.querySelectorAll('[data-bubble-side="agent"], [data-testid="agent-message-bubble"], [data-testid="agent-response"], [data-testid="planner-response-text"]');
-    var targetReply = null;
-    for (var i = agentNodes.length - 1; i >= 0; i--) {
-      var cand = agentNodes[i];
-      if (cand.closest('#ag-prism-m-sheet, #ag-prism-m-dsh-card')) continue;
-      if (!lastUser || (lastUser.compareDocumentPosition(cand) & Node.DOCUMENT_POSITION_FOLLOWING)) {
-        targetReply = cand.closest('[data-step-index]') || cand;
+  function createDshCardEl(isLatest) {
+    var dsh = document.createElement('div');
+    dsh.className = 'ag-pm-dsh-card collapsed';
+    dsh.setAttribute('data-ag-dsh-latest', isLatest ? '1' : '0');
+    dsh.innerHTML = '<div class="ag-pm-dsh-head">'
+      + '<div class="ag-pm-dsh-title-wrap"><span class="ag-pm-thought-dot"></span><span class="ag-pm-dsh-label">'
+      + (getLang() === 'zh-CN' ? (isLatest ? '实时思考与执行流' : '思考与执行流') : (isLatest ? 'Live Thinking & Tools' : 'Thinking & Tools'))
+      + '</span><span class="ag-pm-dsh-meta"></span></div>'
+      + '<button type="button" class="ag-pm-dsh-toggle">' + (getLang() === 'zh-CN' ? '展开' : 'Expand') + '</button>'
+      + '</div><div class="ag-pm-dsh-body"></div>';
+    dsh._agDshState = { turnKey: '', collapsed: true, userToggled: false, sig: '' };
+    dsh.querySelector('.ag-pm-dsh-head').addEventListener('click', function () {
+      var st = dsh._agDshState;
+      st.collapsed = !st.collapsed;
+      st.userToggled = true;
+      dsh.classList.toggle('collapsed', st.collapsed);
+      var tb = dsh.querySelector('.ag-pm-dsh-toggle');
+      if (tb) tb.textContent = st.collapsed ? (getLang() === 'zh-CN' ? '展开' : 'Expand') : (getLang() === 'zh-CN' ? '收起' : 'Fold');
+      if (!st.collapsed && cfg.trMode !== 'off') {
+        scanThoughtBlocks();
+      }
+    });
+    return dsh;
+  }
+
+  function mountDshCardInFlow(card, agentResp) {
+    if (!card || !agentResp) return false;
+    // Hard safety guard: never mount inside or wrapping any user bubble
+    if (agentResp.closest('[data-testid="user-message"], .agy-user-bubble')
+        || agentResp.querySelector('[data-testid="user-message"], .agy-user-bubble')) {
+      return false;
+    }
+    // Enforce pure normal document flow (zero fixed/absolute/transform offset)
+    card.style.position = '';
+    card.style.top = '';
+    card.style.right = '';
+    card.style.bottom = '';
+    card.style.left = '';
+    card.style.transform = '';
+
+    // Mount strictly INSIDE [data-testid="agent-response"] at its top, right before [data-step-rows="true"] (reply body)
+    var stepRows = null;
+    var children = agentResp.children;
+    for (var i = 0; i < children.length; i++) {
+      if (children[i] !== card && children[i].hasAttribute('data-step-rows')) {
+        stepRows = children[i];
         break;
       }
     }
-
-    if (targetReply && targetReply.parentNode) {
-      if (card.nextSibling !== targetReply) {
-        targetReply.parentNode.insertBefore(card, targetReply);
+    var anchor = stepRows || agentResp.firstElementChild;
+    if (anchor && anchor !== card) {
+      if (card.parentNode !== agentResp || card.nextSibling !== anchor) {
+        agentResp.insertBefore(card, anchor);
       }
-      return;
+    } else if (card.parentNode !== agentResp) {
+      agentResp.insertBefore(card, agentResp.firstChild);
     }
-
-    // 2. Before reply container mounts (while running tools), mount right above Running block or at end of message list
-    var working = document.querySelector('[data-testid="feed-card-working-block"], .ag-pm-working-pad');
-    if (working && working.parentNode && !working.closest('#ag-prism-m-sheet')) {
-      if (card.nextSibling !== working) {
-        working.parentNode.insertBefore(card, working);
-      }
-      return;
-    }
-
-    var listHost = document.querySelector('[data-step-rows="true"]')
-      || document.querySelector('[data-testid="autoscroll-viewport"] > div')
-      || document.querySelector('main');
-    if (listHost && card.parentNode !== listHost) {
-      listHost.appendChild(card);
-    }
+    return true;
   }
 
   function classifyToolKind(name) {
@@ -1322,74 +1362,69 @@
       try { obj = JSON.parse(rawArgs); } catch (e) { return rawArgs.slice(0, 160); }
     }
     if (!obj || typeof obj !== 'object') return '';
-    var pick = obj.toolSummary || obj.CommandLine || obj.commandLine || obj.Path || obj.path || obj.TargetFile || obj.Query || obj.query || obj.Description || '';
+    var pick = obj.toolSummary || obj.CommandLine || obj.commandLine || obj.Path || obj.path || obj.TargetFile || obj.AbsolutePath || obj.Query || obj.query || obj.Description || obj.command || '';
     if (pick) return String(pick).slice(0, 180);
     try { return JSON.stringify(obj).slice(0, 160); } catch (e) { return ''; }
   }
 
-  function findStepsArrayInFiber() {
-    var anchors = [
-      document.querySelector('[data-bubble-side="agent"]'),
-      document.querySelector('[data-step-index]'),
-      document.querySelector('[data-testid="autoscroll-viewport"]'),
-      document.querySelector('main'),
-      document.querySelector('.agy-shell')
-    ];
-    for (var a = 0; a < anchors.length; a++) {
-      var f = getFiberFromEl(anchors[a]);
-      var stepsUp = 0;
-      while (f && stepsUp < 140) {
-        stepsUp++;
-        var p = f.memoizedProps;
-        if (p && typeof p === 'object') {
-          var cand = (p.segment && Array.isArray(p.segment.steps) && p.segment.steps)
-            || (Array.isArray(p.steps) && p.steps)
-            || (p.turn && Array.isArray(p.turn.steps) && p.turn.steps);
-          if (cand && cand.length > 0) {
-            var sample = cand[cand.length - 1];
-            if (sample && (sample.step || sample.type !== undefined || sample.plannerResponse)) {
-              lastDshStats.source = 'fiber-up(' + stepsUp + ')';
-              return cand;
-            }
-          }
+  function isValidTurnContainer(c) {
+    return !!(c && typeof c === 'object' && (Array.isArray(c.agentSteps) || Array.isArray(c.steps)));
+  }
+
+  function findTurnContainerForResp(agentResp) {
+    if (!agentResp) return null;
+    // Walk UP from THIS specific [data-testid="agent-response"] to its own o3d/n3d/p3d ({ container })
+    var f = getFiberFromEl(agentResp);
+    var stepsUp = 0;
+    while (f && stepsUp < 45) {
+      stepsUp++;
+      var p = f.memoizedProps;
+      if (p && typeof p === 'object') {
+        if (isValidTurnContainer(p.container)) {
+          return { container: p.container, source: 'turn-up(' + stepsUp + ')' };
         }
-        f = f.return;
-      }
-    }
-    // Shallow BFS fallback from main / #root
-    var rootF = getFiberFromEl(document.querySelector('main') || document.getElementById('root'));
-    if (rootF) {
-      var q = [rootF];
-      var vis = 0;
-      while (q.length && vis < 3500) {
-        var cur = q.shift();
-        vis++;
-        var pr = cur.memoizedProps;
-        if (pr && typeof pr === 'object') {
-          var arr = (pr.segment && Array.isArray(pr.segment.steps) && pr.segment.steps)
-            || (Array.isArray(pr.steps) && pr.steps);
-          if (arr && arr.length > 0 && arr[arr.length - 1] && (arr[arr.length - 1].step || arr[arr.length - 1].type !== undefined)) {
-            lastDshStats.source = 'fiber-bfs(' + vis + ')';
-            return arr;
-          }
+        if (p.turn && Array.isArray(p.turn.steps)) {
+          return { container: p.turn, source: 'turn-prop(' + stepsUp + ')' };
         }
-        if (cur.child) q.push(cur.child);
-        if (cur.sibling) q.push(cur.sibling);
       }
+      f = f.return;
     }
     return null;
   }
 
-  function parseLatestTurnEntries(stepsArr) {
-    if (!Array.isArray(stepsArr) || !stepsArr.length) return [];
-    // Slice from after the last userInput step
-    var startIdx = 0;
-    for (var i = stepsArr.length - 1; i >= 0; i--) {
-      var st = stepsArr[i];
-      var sc = (st && st.step && st.step.case) || '';
-      if (sc === 'userInput') { startIdx = i + 1; break; }
+  function getTurnKey(container, idx) {
+    if (!container) return 'idx:' + idx;
+    if (container.key !== undefined && container.key !== null && String(container.key) !== '') {
+      return String(container.key);
     }
+    if (container.stepRange && container.stepRange.startIndex !== undefined) {
+      return 'sr:' + container.stepRange.startIndex;
+    }
+    var uStep = container.userStep;
+    if (uStep && uStep.metadata && uStep.metadata.createdAt) {
+      return 'u:' + String(uStep.metadata.createdAt);
+    }
+    return 'idx:' + idx;
+  }
+
+  function parseTurnEntries(container) {
+    if (!container) return [];
+    var stepsArr = Array.isArray(container.agentSteps) ? container.agentSteps : container.steps;
+    if (!Array.isArray(stepsArr) || !stepsArr.length) return [];
+
+    // If falling back to full steps[], slice strictly after the last userInput in this container
+    var startIdx = 0;
+    if (!Array.isArray(container.agentSteps)) {
+      for (var i = stepsArr.length - 1; i >= 0; i--) {
+        var st = stepsArr[i];
+        var sc = (st && st.step && st.step.case) || '';
+        if (sc === 'userInput') { startIdx = i + 1; break; }
+      }
+    }
+
     var entries = [];
+    var toolIdToEntryIdx = Object.create(null);
+
     for (var j = startIdx; j < stepsArr.length; j++) {
       var s = stepsArr[j];
       if (!s) continue;
@@ -1413,18 +1448,28 @@
             if (!tc) continue;
             var tName = tc.name || tc.toolName || 'tool';
             var cls = classifyToolKind(tName);
+            var entryIdx = entries.length;
             entries.push({
               kind: cls.kind,
               badge: cls.label,
               title: tName,
               code: extractToolDetail(tName, tc.argumentsJson || tc.args || tc.arguments)
             });
+            if (tc.id) {
+              toolIdToEntryIdx[String(tc.id)] = entryIdx;
+            }
           }
         }
-      } else if (scase && scase !== 'userInput' && scase !== 'ephemeralMessage') {
-        var cls2 = classifyToolKind(scase);
+      } else if (scase && scase !== 'userInput' && scase !== 'ephemeralMessage' && scase !== 'systemMessage' && scase !== 'checkpoint' && scase !== 'config') {
+        var tcId = s.metadata && s.metadata.toolCall && s.metadata.toolCall.id ? String(s.metadata.toolCall.id) : '';
         var detail = extractToolDetail(scase, val);
-        if (detail) {
+        if (tcId && toolIdToEntryIdx[tcId] !== undefined) {
+          var existing = entries[toolIdToEntryIdx[tcId]];
+          if (existing && !existing.code && detail) {
+            existing.code = detail;
+          }
+        } else if (detail) {
+          var cls2 = classifyToolKind(scase);
           entries.push({ kind: cls2.kind, badge: cls2.label, title: scase, code: detail });
         }
       }
@@ -1433,99 +1478,181 @@
   }
 
   function renderDshLiveCard() {
-    var card = document.getElementById('ag-prism-m-dsh-card');
-    if (!card) return;
     var onHome = !!document.querySelector('.agy-home');
     if (cfg.liveThinkingBox === false || onHome) {
-      card.classList.remove('visible');
-      document.documentElement.removeAttribute('data-ag-pm-dsh-active');
+      clearAllDshCards();
       return;
     }
+
+    var allResps = document.querySelectorAll('[data-testid="agent-response"]');
+    if (!allResps.length) {
+      clearAllDshCards();
+      lastDshStats.found = false;
+      lastDshStats.total = 0;
+      lastDshStats.thinks = 0;
+      lastDshStats.tools = 0;
+      return;
+    }
+
     var generating = !!document.querySelector('[data-testid="input-cancel-button"]');
-    var stepsArr = findStepsArrayInFiber();
-    var entries = stepsArr ? parseLatestTurnEntries(stepsArr) : [];
-    var thinks = 0, tools = 0;
-    for (var i = 0; i < entries.length; i++) {
-      if (entries[i].kind === 'think') thinks++; else tools++;
-    }
-    lastDshStats.found = !!stepsArr;
-    lastDshStats.total = entries.length;
-    lastDshStats.thinks = thinks;
-    lastDshStats.tools = tools;
+    var anyMounted = false;
+    var needTranslateScan = false;
 
-    if (!entries.length) {
-      card.classList.remove('visible');
-      document.documentElement.removeAttribute('data-ag-pm-dsh-active');
-      return;
+    for (var rIdx = 0; rIdx < allResps.length; rIdx++) {
+      var agentResp = allResps[rIdx];
+      if (agentResp.closest('#ag-prism-m-sheet, [data-testid="user-message"], .agy-user-bubble')) continue;
+
+      var existingCard = null;
+      var ch = agentResp.children;
+      for (var ci = 0; ci < ch.length; ci++) {
+        if (ch[ci].classList && ch[ci].classList.contains('ag-pm-dsh-card')) {
+          existingCard = ch[ci];
+          break;
+        }
+      }
+
+      var found = findTurnContainerForResp(agentResp);
+      var container = found ? found.container : null;
+      var entries = container ? parseTurnEntries(container) : [];
+
+      if (!entries.length) {
+        if (existingCard) existingCard.remove();
+        agentResp.removeAttribute('data-ag-pm-has-dsh');
+        continue;
+      }
+
+      var isLatest = !!(
+        (container && container.isLatest)
+        || agentResp.closest('[data-turn-content="latest"]')
+        || rIdx === allResps.length - 1
+      );
+      var isTurnLive = isLatest && generating;
+      var turnKey = getTurnKey(container, rIdx);
+
+      var card = existingCard || createDshCardEl(isLatest);
+      var st = card._agDshState || (card._agDshState = { turnKey: '', collapsed: !isTurnLive, userToggled: false, sig: '' });
+      card.setAttribute('data-ag-dsh-latest', isLatest ? '1' : '0');
+
+      if (st.turnKey !== turnKey) {
+        st.turnKey = turnKey;
+        st.sig = '';
+        st.userToggled = false;
+        st.collapsed = !isTurnLive;
+      }
+
+      if (isLatest) {
+        if (generating && !wasGeneratingPrev) {
+          st.userToggled = false;
+          st.collapsed = false;
+        } else if (!generating && wasGeneratingPrev && !st.userToggled) {
+          st.collapsed = true;
+        }
+      }
+
+      if (!mountDshCardInFlow(card, agentResp)) {
+        if (card.parentNode) card.parentNode.removeChild(card);
+        agentResp.removeAttribute('data-ag-pm-has-dsh');
+        continue;
+      }
+
+      anyMounted = true;
+      agentResp.setAttribute('data-ag-pm-has-dsh', '1');
+      card.classList.add('visible');
+      card.classList.toggle('collapsed', st.collapsed);
+
+      var thinks = 0, tools = 0, totalChars = 0;
+      for (var i = 0; i < entries.length; i++) {
+        if (entries[i].kind === 'think') thinks++; else tools++;
+        totalChars += (entries[i].text ? entries[i].text.length : 0) + (entries[i].code ? entries[i].code.length : 0);
+      }
+
+      if (isLatest) {
+        lastDshStats.found = true;
+        lastDshStats.total = entries.length;
+        lastDshStats.thinks = thinks;
+        lastDshStats.tools = tools;
+        lastDshStats.source = found ? found.source : '';
+        lastDshStats.turnKey = turnKey;
+      }
+
+      var lastItem = entries[entries.length - 1];
+      var lastTail = (lastItem.text || lastItem.code || '').slice(-32);
+      var sig = turnKey + '|' + (isTurnLive ? '1' : '0') + '|' + (st.collapsed ? 'c' : 'o') + '|' + entries.length + '|' + totalChars + '|' + lastTail;
+
+      var toggleBtn = card.querySelector('.ag-pm-dsh-toggle');
+      if (toggleBtn) {
+        toggleBtn.textContent = st.collapsed
+          ? (getLang() === 'zh-CN' ? '展开' : 'Expand')
+          : (getLang() === 'zh-CN' ? '收起' : 'Fold');
+      }
+
+      if (sig === st.sig) continue;
+      st.sig = sig;
+
+      var lblEl = card.querySelector('.ag-pm-dsh-label');
+      if (lblEl) {
+        lblEl.textContent = getLang() === 'zh-CN'
+          ? (isTurnLive ? '实时思考与执行流' : '思考与执行流')
+          : (isTurnLive ? 'Live Thinking & Tools' : 'Thinking & Tools');
+      }
+      var titleEl = card.querySelector('.ag-pm-dsh-meta');
+      if (titleEl) {
+        var stTxt = isTurnLive
+          ? (getLang() === 'zh-CN' ? '实时执行中' : 'Live')
+          : (getLang() === 'zh-CN' ? '已完成' : 'Done');
+        titleEl.textContent = stTxt + ' · ' + thinks + ' 思考 / ' + tools + ' 动作';
+      }
+
+      var body = card.querySelector('.ag-pm-dsh-body');
+      if (!body) continue;
+      body.innerHTML = '';
+      for (var j = 0; j < entries.length; j++) {
+        var item = entries[j];
+        var row = document.createElement('div');
+        row.className = 'ag-pm-dsh-item';
+        var head = document.createElement('div');
+        head.className = 'ag-pm-dsh-item-head';
+        var bdg = document.createElement('span');
+        bdg.className = 'ag-pm-step-badge';
+        bdg.dataset.kind = item.kind;
+        bdg.textContent = item.badge;
+        head.appendChild(bdg);
+        var ttl = document.createElement('span');
+        ttl.textContent = item.title;
+        head.appendChild(ttl);
+        row.appendChild(head);
+        if (item.text) {
+          var tx = document.createElement('div');
+          tx.className = 'ag-pm-dsh-item-text';
+          tx.textContent = item.text;
+          tx.dataset.agPmTrRaw = item.text;
+          tx.setAttribute('data-ag-pm-tr-ready', (!isTurnLive || j < entries.length - 1) ? '1' : '0');
+          row.appendChild(tx);
+        }
+        if (item.code) {
+          var cd = document.createElement('div');
+          cd.className = 'ag-pm-dsh-item-code';
+          cd.textContent = item.code;
+          row.appendChild(cd);
+        }
+        body.appendChild(row);
+      }
+      if (isTurnLive) {
+        body.scrollTop = body.scrollHeight;
+      }
+      if (cfg.trMode !== 'off') {
+        needTranslateScan = true;
+      }
     }
 
-    // Reset manual toggle on fresh generation start; auto-expand during generation, auto-fold when done
-    if (generating && !wasGeneratingPrev) {
-      dshUserToggled = false;
-      dshCardCollapsed = false;
-    } else if (!generating && wasGeneratingPrev && !dshUserToggled) {
-      dshCardCollapsed = true;
-    }
     wasGeneratingPrev = generating;
-
-    mountDshCardInFlow(card);
-    document.documentElement.setAttribute('data-ag-pm-dsh-active', '1');
-
-    var sig = (generating ? '1' : '0') + ':' + (dshCardCollapsed ? 'c' : 'o') + ':' + entries.length + ':' + (entries[entries.length - 1].text || entries[entries.length - 1].code || '').length;
-    card.classList.add('visible');
-    card.classList.toggle('collapsed', dshCardCollapsed);
-
-    if (sig === lastDshSignature) return;
-    lastDshSignature = sig;
-
-    var titleEl = card.querySelector('.ag-pm-dsh-meta');
-    if (titleEl) {
-      var stTxt = generating
-        ? (getLang() === 'zh-CN' ? '实时执行中' : 'Live')
-        : (getLang() === 'zh-CN' ? '已完成' : 'Done');
-      titleEl.textContent = stTxt + ' · ' + thinks + ' 思考 / ' + tools + ' 动作';
+    if (anyMounted) {
+      document.documentElement.setAttribute('data-ag-pm-dsh-active', '1');
+    } else {
+      document.documentElement.removeAttribute('data-ag-pm-dsh-active');
     }
-    var toggleBtn = card.querySelector('.ag-pm-dsh-toggle');
-    if (toggleBtn) {
-      toggleBtn.textContent = dshCardCollapsed
-        ? (getLang() === 'zh-CN' ? '展开' : 'Expand')
-        : (getLang() === 'zh-CN' ? '收起' : 'Fold');
-    }
-
-    var body = card.querySelector('.ag-pm-dsh-body');
-    if (!body) return;
-    body.innerHTML = '';
-    for (var j = 0; j < entries.length; j++) {
-      var item = entries[j];
-      var row = document.createElement('div');
-      row.className = 'ag-pm-dsh-item';
-      var head = document.createElement('div');
-      head.className = 'ag-pm-dsh-item-head';
-      var bdg = document.createElement('span');
-      bdg.className = 'ag-pm-step-badge';
-      bdg.dataset.kind = item.kind;
-      bdg.textContent = item.badge;
-      head.appendChild(bdg);
-      var ttl = document.createElement('span');
-      ttl.textContent = item.title;
-      head.appendChild(ttl);
-      row.appendChild(head);
-      if (item.text) {
-        var tx = document.createElement('div');
-        tx.className = 'ag-pm-dsh-item-text';
-        tx.textContent = item.text;
-        row.appendChild(tx);
-      }
-      if (item.code) {
-        var cd = document.createElement('div');
-        cd.className = 'ag-pm-dsh-item-code';
-        cd.textContent = item.code;
-        row.appendChild(cd);
-      }
-      body.appendChild(row);
-    }
-    if (generating) {
-      body.scrollTop = body.scrollHeight;
+    if (needTranslateScan) {
+      scanThoughtBlocks();
     }
   }
 
@@ -2033,21 +2160,7 @@
     buildInteractiveEffortSlider(eb, false);
     document.body.appendChild(eb);
 
-    // 4C. Self-Rendered DSH Live Thinking & Tool Timeline Card
-    var dsh = document.createElement('div');
-    dsh.id = 'ag-prism-m-dsh-card';
-    dsh.innerHTML = '<div class="ag-pm-dsh-head">'
-      + '<div class="ag-pm-dsh-title-wrap"><span class="ag-pm-thought-dot"></span><span>' + (getLang() === 'zh-CN' ? '实时思考与执行流' : 'Live Thinking & Tools') + '</span><span class="ag-pm-dsh-meta"></span></div>'
-      + '<button type="button" class="ag-pm-dsh-toggle">' + (getLang() === 'zh-CN' ? '收起' : 'Fold') + '</button>'
-      + '</div><div class="ag-pm-dsh-body"></div>';
-    dsh.querySelector('.ag-pm-dsh-head').addEventListener('click', function () {
-      dshCardCollapsed = !dshCardCollapsed;
-      dshUserToggled = true;
-      dsh.classList.toggle('collapsed', dshCardCollapsed);
-      var tb = dsh.querySelector('.ag-pm-dsh-toggle');
-      if (tb) tb.textContent = dshCardCollapsed ? (getLang() === 'zh-CN' ? '展开' : 'Expand') : (getLang() === 'zh-CN' ? '收起' : 'Fold');
-    });
-    document.body.appendChild(dsh);
+    // 4C. Per-turn DSH cards are created on demand inside each [data-testid="agent-response"] by renderDshLiveCard()
 
     // 5. Draggable Edge-Snap Floating Pill (with SVG Long-Press Charge Ring)
     var fab = document.createElement('button');
@@ -2567,7 +2680,12 @@
         if (cfg.trTargetLang === opt[0]) o.selected = true;
         langSel.appendChild(o);
       });
-      langSel.addEventListener('change', function () { cfg.trTargetLang = langSel.value; saveConfig(); });
+      langSel.addEventListener('change', function () {
+        cfg.trTargetLang = langSel.value;
+        saveConfig();
+        clearRenderedTranslations();
+        if (cfg.trMode !== 'off') scanThoughtBlocks();
+      });
       secAI.appendChild(el('div', 'ag-pm-row-sub', t('trLang')));
       secAI.appendChild(langSel);
 
@@ -2591,7 +2709,14 @@
       var clrCacheBtn = el('button', 'ag-pm-btn', t('trClearCache'));
       clrCacheBtn.addEventListener('click', function () {
         trCache = {};
+        trQueue = [];
         try { localStorage.removeItem(TR_CACHE_KEY); } catch (e) {}
+        clearRenderedTranslations();
+        document.querySelectorAll('.ag-pm-dsh-card').forEach(function (c) {
+          if (c._agDshState) c._agDshState.sig = '';
+        });
+        renderDshLiveCard();
+        if (cfg.trMode !== 'off') scanThoughtBlocks();
         showToast(t('toastCacheCleared'));
       });
       aiBtns.appendChild(testBtn);
@@ -2634,6 +2759,8 @@
       }));
       secE.appendChild(makeToggleRow(t('liveThinkingBox'), t('liveThinkingBoxSub'), cfg.liveThinkingBox !== false, function (v) {
         cfg.liveThinkingBox = v; saveConfig(); applyNativeVerboseThinking(v); applyThemeAndStyles();
+        if (v) ensureDshPollTimer();
+        renderDshLiveCard();
         setTimeout(renderSheet, 160);
       }));
       var diagEl = el('div', 'ag-pm-status', getVerboseDiagText());
@@ -2933,7 +3060,7 @@
       var node = document.getElementById(id);
       if (node) node.remove();
     });
-    document.documentElement.removeAttribute('data-ag-pm-dsh-active');
+    clearAllDshCards();
     document.querySelectorAll('.ag-pm-code-fold-btn, .ag-pm-vial, .ag-pm-thought-dot, .ag-pm-step-badge, .ag-pm-drawer-effort, #ag-pm-eff-stealth').forEach(function (n) { n.remove(); });
     document.querySelectorAll('[data-ag-step-badged]').forEach(function (n) { delete n.dataset.agStepBadged; });
     document.querySelectorAll('[data-ag-pm-working-pill]').forEach(function (n) { n.removeAttribute('data-ag-pm-working-pill'); });
@@ -2951,6 +3078,15 @@
   window.__AG_PRISM_TEARDOWN__ = teardown;
 
   var dshPollTimer = null;
+  function ensureDshPollTimer() {
+    if (dshPollTimer) return;
+    dshPollTimer = setInterval(function () {
+      if (cfg.liveThinkingBox !== false && !document.hidden) {
+        renderDshLiveCard();
+        syncComposerAnchorPosition();
+      }
+    }, 650);
+  }
   function boot() {
     // Ensure any previous desktop-engine leftover DOM/styles are fully cleaned up
     if (typeof window.__AG_PRISM_DESTROY_DESKTOP__ === 'function') {
@@ -2980,12 +3116,7 @@
         }
       }
       retryApplyVerbose();
-      dshPollTimer = setInterval(function () {
-        if (cfg.liveThinkingBox !== false && !document.hidden) {
-          renderDshLiveCard();
-          syncComposerAnchorPosition();
-        }
-      }, 650);
+      ensureDshPollTimer();
     }
     if (cfg.desktopEngine === true) {
       activeTimers.push(setTimeout(function () { bootDesktopEngine(false); }, 180));

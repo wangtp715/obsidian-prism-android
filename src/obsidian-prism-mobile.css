@@ -1052,22 +1052,32 @@ html[data-ag-cs-style][data-ag-prism-live-think="1"]:not([data-ag-cs-palette="ho
   border-color: rgba(196, 181, 253, 0.32);
 }
 
-/* Hide duplicate native thinking collapsible blocks when unified DSH timeline card is active */
-html[data-ag-pm-dsh-active="1"] [data-testid="thinking-collapsible-trigger"],
-html[data-ag-pm-dsh-active="1"] [data-testid="thinking-collapsible-content"] {
+/* Hide duplicate native thinking collapsible blocks ONLY inside turns that have an active DSH timeline card */
+html[data-ag-pm-dsh-active="1"] [data-ag-pm-has-dsh="1"] [data-testid="thinking-collapsible-trigger"],
+html[data-ag-pm-dsh-active="1"] [data-ag-pm-has-dsh="1"] [data-testid="thinking-collapsible-content"] {
   display: none !important;
 }
 
-/* Self-Rendered Inline In-Flow DSH Live Thinking & Tool Execution Timeline Card */
-#ag-prism-m-dsh-card {
-  position: relative;
+/* Self-Rendered Inline In-Flow Per-Turn DSH Live Thinking & Tool Execution Timeline Card */
+#ag-prism-m-dsh-card,
+.ag-pm-dsh-card {
+  position: relative !important;
+  top: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  left: auto !important;
+  inset: auto !important;
+  transform: none !important;
+  z-index: auto !important;
   width: 100%;
   max-width: 100%;
-  margin: 4px 0 8px;
+  margin: 0 0 8px 0;
   box-sizing: border-box;
+  align-self: stretch;
+  flex-shrink: 0;
   display: none;
   flex-direction: column;
-  border-radius: 15px;
+  border-radius: 14px;
   background: rgba(10, 13, 22, calc(var(--ag-glass-alpha, 0.14) + 0.06));
   backdrop-filter: blur(var(--ag-glass-blur, 20px)) saturate(180%);
   -webkit-backdrop-filter: blur(var(--ag-glass-blur, 20px)) saturate(180%);
@@ -1080,7 +1090,8 @@ html[data-ag-pm-dsh-active="1"] [data-testid="thinking-collapsible-content"] {
   font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
 }
 
-#ag-prism-m-dsh-card.visible {
+#ag-prism-m-dsh-card.visible,
+.ag-pm-dsh-card.visible {
   display: flex;
 }
 
@@ -1096,7 +1107,8 @@ html[data-ag-pm-dsh-active="1"] [data-testid="thinking-collapsible-content"] {
   background: rgba(16, 18, 32, 0.32);
 }
 
-#ag-prism-m-dsh-card.collapsed .ag-pm-dsh-head {
+#ag-prism-m-dsh-card.collapsed .ag-pm-dsh-head,
+.ag-pm-dsh-card.collapsed .ag-pm-dsh-head {
   border-bottom-color: transparent;
 }
 
@@ -1140,7 +1152,8 @@ html[data-ag-pm-dsh-active="1"] [data-testid="thinking-collapsible-content"] {
   gap: 7px;
 }
 
-#ag-prism-m-dsh-card.collapsed .ag-pm-dsh-body {
+#ag-prism-m-dsh-card.collapsed .ag-pm-dsh-body,
+.ag-pm-dsh-card.collapsed .ag-pm-dsh-body {
   display: none;
 }
 
