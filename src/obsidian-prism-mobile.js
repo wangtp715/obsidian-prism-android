@@ -1012,55 +1012,142 @@
   }
 
   var cachedPrefStore = null;
-  function findNativePrefStore() {
-    if (cachedPrefStore) return cachedPrefStore;
+  var prefStoreHitPath = '';
+  var lastPrefError = '';
+
+  function isPrefStoreObj(val) {
+    if (!val || typeof val !== 'object') return false;
     try {
-      var rootEl = document.getElementById('root') || document.body;
-      var keys = Object.keys(rootEl);
-      var fiber = null;
-      for (var i = 0; i < keys.length; i++) {
-        if (keys[i].indexOf('__reactContainer$') === 0 || keys[i].indexOf('__reactFiber$') === 0) {
-          var v = rootEl[keys[i]];
-          fiber = v && v.current ? v.current : v;
-          break;
+      if (typeof val.getState === 'function') {
+        var st = val.getState();
+        if (st && typeof st.getPrefValue === 'function' && typeof st.setPrefValue === 'function') {
+          return true;
         }
       }
-      if (!fiber) return null;
-      var q = [fiber];
-      var visited = 0;
-      while (q.length && visited < 700) {
-        var cur = q.shift();
-        visited++;
-        var val = cur.memoizedProps && cur.memoizedProps.value;
-        if (val && typeof val === 'object' && typeof val.getState === 'function') {
-          try {
-            var st = val.getState();
-            if (st && typeof st.getPrefValue === 'function' && typeof st.setPrefValue === 'function') {
-              cachedPrefStore = val;
-              return val;
-            }
-          } catch (e) {}
+      if (typeof val.getPrefValue === 'function' && typeof val.setPrefValue === 'function') {
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function getFiberFromEl(el) {
+    if (!el) return null;
+    try {
+      var keys = Object.keys(el);
+      for (var i = 0; i < keys.length; i++) {
+        if (keys[i].indexOf('__reactFiber$') === 0 || keys[i].indexOf('__reactContainer$') === 0) {
+          var v = el[keys[i]];
+          return v && v.current ? v.current : v;
         }
-        if (cur.child) q.push(cur.child);
-        if (cur.sibling) q.push(cur.sibling);
       }
     } catch (e) {}
     return null;
+  }
+
+  function findNativePrefStore() {
+    if (cachedPrefStore) return cachedPrefStore;
+    try {
+      // Fast path 1: Walk UPWARD via fiber.return from mounted deep nodes (passes directly through Jl.Provider in ~25 steps!)
+      var anchors = [
+        document.querySelector('[data-testid="model-selector-trigger"]'),
+        document.querySelector('.surface-composer-card'),
+        document.querySelector('main'),
+        document.querySelector('.agy-shell'),
+        document.querySelector('.agy-home')
+      ];
+      for (var a = 0; a < anchors.length; a++) {
+        var f = getFiberFromEl(anchors[a]);
+        var upSteps = 0;
+        while (f && upSteps < 160) {
+          upSteps++;
+          var pv = f.memoizedProps && f.memoizedProps.value;
+          if (isPrefStoreObj(pv)) {
+            cachedPrefStore = pv;
+            prefStoreHitPath = 'return-up(' + upSteps + ')';
+            return pv;
+          }
+          // Also check context dependencies / hook memoizedState
+          var ms = f.memoizedState;
+          var hSteps = 0;
+          while (ms && hSteps < 20) {
+            hSteps++;
+            if (isPrefStoreObj(ms.memoizedState)) {
+              cachedPrefStore = ms.memoizedState;
+              prefStoreHitPath = 'hook(' + upSteps + ')';
+              return ms.memoizedState;
+            }
+            ms = ms.next;
+          }
+          f = f.return;
+        }
+      }
+
+      // Fallback path 2: Wide BFS from #root (up to 12000 nodes)
+      var rootFiber = getFiberFromEl(document.getElementById('root') || document.body);
+      if (rootFiber) {
+        var q = [rootFiber];
+        var visited = 0;
+        while (q.length && visited < 12000) {
+          var cur = q.shift();
+          visited++;
+          var val = cur.memoizedProps && cur.memoizedProps.value;
+          if (isPrefStoreObj(val)) {
+            cachedPrefStore = val;
+            prefStoreHitPath = 'bfs(' + visited + ')';
+            return val;
+          }
+          if (cur.child) q.push(cur.child);
+          if (cur.sibling) q.push(cur.sibling);
+        }
+      }
+    } catch (e) {
+      lastPrefError = String(e && e.message || e);
+    }
+    return null;
+  }
+
+  function getPrefStoreState(store) {
+    if (!store) return null;
+    return typeof store.getState === 'function' ? store.getState() : store;
   }
 
   function applyNativeVerboseThinking(enabled) {
     try {
       var store = findNativePrefStore();
       if (!store) return false;
-      var st = store.getState();
+      var st = getPrefStoreState(store);
+      if (!st || typeof st.setPrefValue !== 'function') return false;
       var cur = st.getPrefValue('verboseConversationSteps');
       if (Boolean(cur) !== Boolean(enabled)) {
-        st.setPrefValue('verboseConversationSteps', Boolean(enabled));
+        var res = st.setPrefValue('verboseConversationSteps', Boolean(enabled));
+        if (res && typeof res.catch === 'function') {
+          res.catch(function (err) { lastPrefError = String(err && err.message || err); });
+        }
       }
       return true;
     } catch (e) {
+      lastPrefError = String(e && e.message || e);
       return false;
     }
+  }
+
+  function getVerboseDiagText() {
+    var store = findNativePrefStore();
+    var st = getPrefStoreState(store);
+    var curVal = 'N/A';
+    if (st && typeof st.getPrefValue === 'function') {
+      try {
+        var v = st.getPrefValue('verboseConversationSteps');
+        curVal = String(v);
+      } catch (e) { curVal = 'err'; }
+    }
+    var thinkNodes = document.querySelectorAll('[data-testid="thinking-collapsible-trigger"], [data-testid="thinking-collapsible-content"]').length;
+    var base = 'Store: ' + (store ? ('已命中 [' + prefStoreHitPath + ']') : '未命中')
+      + ' | 当前值: ' + curVal
+      + ' | 思考节点数: ' + thinkNodes;
+    if (lastPrefError) base += ' | Err: ' + lastPrefError.slice(0, 40);
+    return base;
   }
 
   function padWorkingTextSafely() {
@@ -2083,8 +2170,15 @@
         cfg.quickEffortBar = v; saveConfig(); syncQuickEffortBar(); renderSheet();
       }));
       secE.appendChild(makeToggleRow(t('liveThinkingBox'), t('liveThinkingBoxSub'), cfg.liveThinkingBox !== false, function (v) {
-        cfg.liveThinkingBox = v; saveConfig(); applyNativeVerboseThinking(v); applyThemeAndStyles(); renderSheet();
+        cfg.liveThinkingBox = v; saveConfig(); applyNativeVerboseThinking(v); applyThemeAndStyles();
+        setTimeout(renderSheet, 160);
       }));
+      var diagEl = el('div', 'ag-pm-status', getVerboseDiagText());
+      diagEl.style.fontSize = '11px';
+      diagEl.style.marginTop = '-4px';
+      diagEl.style.marginBottom = '8px';
+      diagEl.style.opacity = '0.82';
+      secE.appendChild(diagEl);
       body.appendChild(secE);
 
       if (window.__AG_PRISM_HOT__) {
@@ -2391,9 +2485,15 @@
       }
     });
     if (cfg.liveThinkingBox !== false) {
-      applyNativeVerboseThinking(true);
-      activeTimers.push(setTimeout(function () { applyNativeVerboseThinking(true); }, 900));
-      activeTimers.push(setTimeout(function () { applyNativeVerboseThinking(true); }, 2600));
+      var prefTries = 0;
+      function retryApplyVerbose() {
+        prefTries++;
+        var ok = applyNativeVerboseThinking(true);
+        if (!ok && prefTries < 10) {
+          activeTimers.push(setTimeout(retryApplyVerbose, 1200));
+        }
+      }
+      retryApplyVerbose();
     }
     if (cfg.desktopEngine === true) {
       activeTimers.push(setTimeout(function () { bootDesktopEngine(false); }, 180));
