@@ -7,6 +7,7 @@ into assets/web/ of an Antigravity for Android APK and strips old META-INF signa
 import os
 import sys
 import zipfile
+from datetime import datetime, timezone
 
 def main():
     if len(sys.argv) < 3:
@@ -31,6 +32,8 @@ def main():
 
     if github_repo:
         mobile_js = mobile_js.replace("__PRISM_DEFAULT_UPDATE_REPO__", github_repo)
+    build_ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    mobile_js = mobile_js.replace("__PRISM_BUILD_TS__", build_ts)
 
     replace_names = {
         "assets/web/index.html",

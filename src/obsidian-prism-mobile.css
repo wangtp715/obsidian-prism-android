@@ -244,6 +244,12 @@ html[data-ag-cs-theme="light"] #ag-prism-m-fab {
   opacity: 0.42;
 }
 
+#ag-prism-m-fab.ag-holding {
+  transform: scale(0.92);
+  opacity: 1 !important;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 35%, transparent), 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
 #ag-prism-m-fab.ag-dragging {
   transition: none !important;
   transform: scale(1.08);

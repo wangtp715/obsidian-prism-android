@@ -15,7 +15,8 @@
   var FAB_POS_KEY = 'ag_prism_mobile_fab_pos_v1';
   var IDB_NAME = 'agPrismMobileDB';
   var IDB_STORE = 'kv';
-  var VERSION = 'v1.1-android';
+  var VERSION = 'v1.2-android';
+  var BUILD_TS = '__PRISM_BUILD_TS__';
 
   var DEFAULT_CFG = {
     themePreset: 'obsidian',   // obsidian | warm | oled | crystal | alabaster | host
@@ -109,6 +110,9 @@
       updNoRepo: '请先填写你的 GitHub 仓库（用户名/仓库名）',
       updLatest: '当前已是最新版本',
       updFound: '发现新版本：',
+      updHotfix: '发现皮肤新构建：',
+      updCopyShizuku: '复制 Shizuku 静默升级命令',
+      toastShizukuCopied: '已复制 prism-update，发给 AI 或终端即可静默升级',
       updErr: '检查失败：',
       uiLang: '界面语言',
       exportCfg: '导出配置 JSON',
@@ -200,6 +204,9 @@
       updNoRepo: 'Enter your GitHub repo (owner/repo) first',
       updLatest: 'Already up to date',
       updFound: 'New version available: ',
+      updHotfix: 'New skin build: ',
+      updCopyShizuku: 'Copy Shizuku Silent Cmd',
+      toastShizukuCopied: 'Copied prism-update — run in chat or terminal to silent-upgrade',
       updErr: 'Check failed: ',
       uiLang: 'UI Language',
       exportCfg: 'Export JSON',
@@ -295,6 +302,12 @@
     }
   }
 
+  function parseIsoMs(ts) {
+    if (!ts || String(ts).indexOf('__PRISM_') === 0) return 0;
+    var ms = Date.parse(ts);
+    return isNaN(ms) ? 0 : ms;
+  }
+
   function checkCloudUpdate(silent) {
     var repo = getConfiguredUpdateRepo();
     if (!repo) {
@@ -319,14 +332,21 @@
         var tag = String(rel.tag_name || '').trim();
         var apkAsset = (rel.assets || []).find(function (a) { return a && a.name && /\.apk$/i.test(a.name); });
         var cur = getInstalledAppVer();
-        if (tag && apkAsset && cmpSemver(tag, cur) > 0) {
+        var isNewerVer = !!(tag && apkAsset && cmpSemver(tag, cur) > 0);
+        var localBuildMs = parseIsoMs(BUILD_TS);
+        var remoteAssetMs = apkAsset ? parseIsoMs(apkAsset.updated_at) : 0;
+        // 3-minute buffer avoids false positives from CI sign/upload latency on the current build
+        var isNewerBuild = !!(apkAsset && localBuildMs > 0 && remoteAssetMs > localBuildMs + 180000);
+        if (isNewerVer || isNewerBuild) {
           updateState.hasUpdate = true;
-          updateState.latestTag = tag;
+          updateState.latestTag = tag || cur;
           updateState.apkUrl = apkAsset.browser_download_url;
-          updateState.msg = t('updFound') + tag + ' (当前 v' + cur + ')';
+          updateState.msg = isNewerVer
+            ? (t('updFound') + tag + ' (当前 v' + cur + ')')
+            : (t('updHotfix') + (tag || ('v' + cur)) + ' (' + String(apkAsset.updated_at).slice(0, 16).replace('T', ' ') + ')');
           var fab = document.getElementById('ag-prism-m-fab');
           if (fab) fab.classList.add('has-update');
-          if (silent) showToast(t('updFound') + tag);
+          if (silent) showToast(isNewerVer ? (t('updFound') + tag) : (t('updHotfix') + (tag || ('v' + cur))));
         } else {
           updateState.hasUpdate = false;
           updateState.latestTag = tag || cur;
@@ -912,26 +932,53 @@
 
     var dragging = false;
     var moved = false;
+    var longPressed = false;
+    var holdTimer = null;
+    var LONG_PRESS_MS = 380;
+    var DRAG_THRESHOLD = 12;
     var startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+    fab.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
     fab.addEventListener('pointerdown', function (e) {
       dragging = true;
       moved = false;
+      longPressed = false;
       startX = e.clientX;
       startY = e.clientY;
       var rect = fab.getBoundingClientRect();
       origLeft = rect.left;
       origTop = rect.top;
-      fab.setPointerCapture(e.pointerId);
-      fab.classList.add('ag-dragging');
+      try { fab.setPointerCapture(e.pointerId); } catch (err) {}
+      fab.classList.remove('ag-idle');
+      fab.classList.add('ag-holding');
       clearTimeout(fabIdleTimer);
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(function () {
+        holdTimer = null;
+        if (!dragging || moved) return;
+        longPressed = true;
+        dragging = false;
+        fab.classList.remove('ag-holding');
+        fab.classList.remove('ag-dragging');
+        try { fab.releasePointerCapture(e.pointerId); } catch (err) {}
+        haptic(18);
+        openSheet();
+        scheduleIdle();
+      }, LONG_PRESS_MS);
     });
 
     fab.addEventListener('pointermove', function (e) {
       if (!dragging) return;
       var dx = e.clientX - startX;
       var dy = e.clientY - startY;
-      if (Math.abs(dx) > 6 || Math.abs(dy) > 6) moved = true;
+      if (!moved && (Math.abs(dx) > DRAG_THRESHOLD || Math.abs(dy) > DRAG_THRESHOLD)) {
+        moved = true;
+        clearTimeout(holdTimer);
+        holdTimer = null;
+        fab.classList.remove('ag-holding');
+        fab.classList.add('ag-dragging');
+      }
       if (!moved) return;
       var w = window.innerWidth || 390;
       var h = window.innerHeight || 800;
@@ -942,14 +989,18 @@
     });
 
     function endDrag(e) {
+      clearTimeout(holdTimer);
+      holdTimer = null;
+      fab.classList.remove('ag-holding');
+      fab.classList.remove('ag-dragging');
       if (!dragging) return;
       dragging = false;
-      fab.classList.remove('ag-dragging');
       try { fab.releasePointerCapture(e.pointerId); } catch (err) {}
-      if (!moved) {
-        haptic(12);
-        openSheet();
-      } else {
+      if (longPressed) {
+        scheduleIdle();
+        return;
+      }
+      if (moved) {
         var rect = fab.getBoundingClientRect();
         var w = window.innerWidth || 390;
         var h = window.innerHeight || 800;
@@ -1358,6 +1409,22 @@
       updBtns.appendChild(chkBtn);
       updBtns.appendChild(dlBtn);
       secU.appendChild(updBtns);
+      var shizukuBtn = el('button', 'ag-pm-btn', t('updCopyShizuku'));
+      shizukuBtn.style.marginTop = '8px';
+      shizukuBtn.style.width = '100%';
+      shizukuBtn.addEventListener('click', function () {
+        haptic(10);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText('prism-update').then(function () {
+            showToast(t('toastShizukuCopied'));
+          }).catch(function () {
+            showToast('prism-update');
+          });
+        } else {
+          showToast('prism-update');
+        }
+      });
+      secU.appendChild(shizukuBtn);
       if (updateState.msg) {
         secU.appendChild(el('div', 'ag-pm-status', updateState.msg));
       }
