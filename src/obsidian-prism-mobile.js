@@ -920,15 +920,175 @@
     return '';
   }
 
+  var EFFORT_LEVELS = ['low', 'medium', 'high'];
+  var EFFORT_PCT = { low: 0, medium: 50, high: 100 };
+  var stealthEffortRunning = false;
+
+  function tagScrollButtons() {
+    var btns = document.querySelectorAll('.agy-scroll-bottom');
+    if (!btns.length) return;
+    if (btns.length === 1) {
+      var lbl = ((btns[0].getAttribute('aria-label') || '') + ' ' + (btns[0].getAttribute('title') || '')).toLowerCase();
+      var isUp = /top|up|顶|上/.test(lbl);
+      btns[0].setAttribute('data-ag-scroll-dir', isUp ? 'up' : 'down');
+      return;
+    }
+    for (var i = 0; i < btns.length; i++) {
+      var b = btns[i];
+      var l = ((b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || '')).toLowerCase();
+      if (/top|up|顶|上/.test(l)) {
+        b.setAttribute('data-ag-scroll-dir', 'up');
+      } else if (/bottom|down|底|下/.test(l)) {
+        b.setAttribute('data-ag-scroll-dir', 'down');
+      } else {
+        // Fallback by DOM order when labels are absent: first is up, second is down
+        b.setAttribute('data-ag-scroll-dir', i === 0 ? 'up' : 'down');
+      }
+    }
+  }
+
+  function enhanceWorkingBadges() {
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+    var node;
+    while ((node = walker.nextNode())) {
+      var val = (node.nodeValue || '').trim();
+      if (!val || val.length > 14) continue;
+      if (!/^(工作中|Working)[.…]*$/i.test(val)) continue;
+      var el = node.parentElement;
+      if (!el || el.closest('#ag-prism-m-sheet, [data-ag-pm-working-pill="1"]')) continue;
+      // Climb at most 2 levels to find the compact pill/row containing spinner + text
+      var target = el;
+      for (var step = 0; step < 2; step++) {
+        var p = target.parentElement;
+        if (!p || p === document.body) break;
+        var rect = p.getBoundingClientRect();
+        if (rect.width > 0 && rect.width <= 220 && rect.height > 0 && rect.height <= 46) {
+          target = p;
+        } else {
+          break;
+        }
+      }
+      target.setAttribute('data-ag-pm-working-pill', '1');
+    }
+  }
+
+  function updateSliderVisual(rootEl, level, customPct) {
+    if (!rootEl) return;
+    var pct = typeof customPct === 'number' ? Math.max(0, Math.min(100, customPct)) : (EFFORT_PCT[level] !== undefined ? EFFORT_PCT[level] : 50);
+    var track = rootEl.querySelector('.ag-pm-slider-track');
+    if (track) track.style.setProperty('--ag-eff-pct', pct + '%');
+    var ticks = rootEl.querySelectorAll('.ag-pm-slider-tick');
+    for (var i = 0; i < ticks.length; i++) {
+      ticks[i].classList.toggle('active', ticks[i].dataset.effort === level);
+    }
+    var curLbl = rootEl.querySelector('.ag-pm-slider-cur');
+    if (curLbl) {
+      var map = { low: t('effLow'), medium: t('effMed'), high: t('effHigh') };
+      curLbl.textContent = map[level] || t('effMed');
+    }
+  }
+
+  function buildInteractiveEffortSlider(container, withHeader) {
+    container.innerHTML = '';
+    if (withHeader) {
+      var head = document.createElement('div');
+      head.className = 'ag-pm-slider-head';
+      head.innerHTML = '<span>' + (getLang() === 'zh-CN' ? '思考深度' : 'Thinking Effort') + '</span><span class="ag-pm-slider-cur">' + t('effMed') + '</span>';
+      container.appendChild(head);
+    }
+    var track = document.createElement('div');
+    track.className = 'ag-pm-slider-track';
+    track.innerHTML = '<div class="ag-pm-slider-fill"></div><div class="ag-pm-slider-thumb"></div>';
+    container.appendChild(track);
+
+    var ticks = document.createElement('div');
+    ticks.className = 'ag-pm-slider-ticks';
+    [
+      { id: 'low', label: t('effLow') },
+      { id: 'medium', label: t('effMed') },
+      { id: 'high', label: t('effHigh') }
+    ].forEach(function (lv) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ag-pm-slider-tick';
+      btn.dataset.effort = lv.id;
+      btn.textContent = lv.label;
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        updateSliderVisual(container, lv.id);
+        proxySwitchEffort(lv.id);
+      });
+      ticks.appendChild(btn);
+    });
+    container.appendChild(ticks);
+
+    var dragging = false;
+    var lastPct = 50;
+    function pctFromClientX(clientX) {
+      var r = track.getBoundingClientRect();
+      if (!r.width) return 50;
+      return Math.max(0, Math.min(100, ((clientX - r.left) / r.width) * 100));
+    }
+    function levelFromPct(p) {
+      if (p < 28) return 'low';
+      if (p > 72) return 'high';
+      return 'medium';
+    }
+    track.addEventListener('pointerdown', function (ev) {
+      ev.stopPropagation();
+      dragging = true;
+      track.classList.add('dragging');
+      try { track.setPointerCapture(ev.pointerId); } catch (e) {}
+      lastPct = pctFromClientX(ev.clientX);
+      updateSliderVisual(container, levelFromPct(lastPct), lastPct);
+    });
+    track.addEventListener('pointermove', function (ev) {
+      if (!dragging) return;
+      ev.stopPropagation();
+      lastPct = pctFromClientX(ev.clientX);
+      updateSliderVisual(container, levelFromPct(lastPct), lastPct);
+    });
+    function finishDrag(ev) {
+      if (!dragging) return;
+      dragging = false;
+      track.classList.remove('dragging');
+      try { track.releasePointerCapture(ev.pointerId); } catch (e) {}
+      var snapped = levelFromPct(lastPct);
+      updateSliderVisual(container, snapped);
+      proxySwitchEffort(snapped);
+    }
+    track.addEventListener('pointerup', finishDrag);
+    track.addEventListener('pointercancel', finishDrag);
+  }
+
   function syncQuickEffortBar() {
     applyExtrasVisibility();
+    var cur = detectCurrentEffort() || 'medium';
     var bar = document.getElementById('ag-prism-m-effort-bar');
-    if (!bar) return;
-    var cur = detectCurrentEffort();
-    var btns = bar.querySelectorAll('.ag-pm-eff-btn');
-    for (var i = 0; i < btns.length; i++) {
-      btns[i].classList.toggle('active', btns[i].dataset.effort === cur);
+    if (bar) updateSliderVisual(bar, cur);
+
+    // Also mount/sync the same glowing slider at the top of the real mobile Model Drawer!
+    if (!stealthEffortRunning) {
+      var panel = document.querySelector('[data-testid="model-selector-panel"]');
+      if (panel) {
+        var drawerSlider = panel.querySelector('.ag-pm-drawer-effort');
+        if (!drawerSlider) {
+          drawerSlider = document.createElement('div');
+          drawerSlider.className = 'ag-pm-drawer-effort';
+          buildInteractiveEffortSlider(drawerSlider, true);
+          panel.insertBefore(drawerSlider, panel.firstChild);
+        }
+        updateSliderVisual(drawerSlider, cur);
+      }
     }
+  }
+
+  function extractBaseModelName(triggerText) {
+    return String(triggerText || '')
+      .replace(/\((Low|Medium|Med|High|XHigh|低|中|高|超高)\)/gi, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
   }
 
   function proxySwitchEffort(targetLevel) {
@@ -941,19 +1101,28 @@
       ? /\bLow\b|低/i
       : (targetLevel === 'high' ? /\bHigh\b|高/i : /\bMedium\b|\bMed\b|中/i);
     var labelMap = { low: t('effLow'), medium: t('effMed'), high: t('effHigh') };
-    // Temporarily suppress drawer flash while proxying native effort click
-    var hideStyle = document.getElementById('ag-pm-eff-stealth');
-    if (!hideStyle) {
-      hideStyle = document.createElement('style');
-      hideStyle.id = 'ag-pm-eff-stealth';
-      hideStyle.textContent = '[data-testid="bottom-sheet"],[data-testid="bottom-sheet-backdrop"],.agy-overlay{opacity:0!important;transition:none!important;}';
-      document.head.appendChild(hideStyle);
+    var currentBase = extractBaseModelName(trig.textContent);
+    var alreadyOpenPanel = document.querySelector('[data-testid="model-selector-panel"]');
+    var wasDrawerOpen = !!alreadyOpenPanel;
+
+    function cleanupStealth(shouldClose) {
+      if (shouldClose) {
+        try {
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+        } catch (e) {}
+        var bd = document.querySelector('[data-testid="bottom-sheet-backdrop"]');
+        if (bd) bd.click();
+      }
+      setTimeout(function () {
+        var st = document.getElementById('ag-pm-eff-stealth');
+        if (st) st.remove();
+        stealthEffortRunning = false;
+        syncQuickEffortBar();
+      }, 40);
     }
-    trig.click();
-    var tries = 0;
-    function pollAndClick() {
-      tries++;
-      var opts = document.querySelectorAll('[data-testid="model-selector-effort-option"], [data-testid="model-selector-picker-effort-pill"]');
+
+    function clickMatchingOption(triesLeft) {
+      var opts = document.querySelectorAll('[data-testid="model-selector-effort-option"], [data-testid="orchestrator-picker-effort"], [data-testid="model-selector-picker-effort-pill"]');
       var matched = null;
       for (var i = 0; i < opts.length; i++) {
         var txt = (opts[i].textContent || opts[i].getAttribute('aria-label') || '').trim();
@@ -964,23 +1133,68 @@
       }
       if (matched) {
         matched.click();
-        setTimeout(function () {
-          var bd = document.querySelector('[data-testid="bottom-sheet-backdrop"]');
-          if (bd) bd.click();
-          if (hideStyle && hideStyle.parentNode) hideStyle.remove();
-          syncQuickEffortBar();
-          showToast(t('effSwitched') + labelMap[targetLevel]);
-        }, 70);
-      } else if (tries < 10) {
-        setTimeout(pollAndClick, 45);
+        cleanupStealth(!wasDrawerOpen);
+        showToast(t('effSwitched') + labelMap[targetLevel]);
+        return;
+      }
+      if (triesLeft > 0) {
+        setTimeout(function () { clickMatchingOption(triesLeft - 1); }, 35);
       } else {
-        var bd2 = document.querySelector('[data-testid="bottom-sheet-backdrop"]');
-        if (bd2) bd2.click();
-        if (hideStyle && hideStyle.parentNode) hideStyle.remove();
+        cleanupStealth(!wasDrawerOpen);
         showToast(t('effNoMatch'));
       }
     }
-    setTimeout(pollAndClick, 45);
+
+    function openActiveModelSubmenu(triesLeft) {
+      var panel = document.querySelector('[data-testid="model-selector-panel"]');
+      if (!panel) {
+        if (triesLeft > 0) setTimeout(function () { openActiveModelSubmenu(triesLeft - 1); }, 35);
+        else { cleanupStealth(true); showToast(t('effNoMatch')); }
+        return;
+      }
+      // First check if options are already rendered flat
+      if (document.querySelector('[data-testid="model-selector-effort-option"], [data-testid="model-selector-picker-effort-pill"]')) {
+        clickMatchingOption(4);
+        return;
+      }
+      // Otherwise find the active model's effort-group-row inside Base UI panel and open its submenu
+      var rows = panel.querySelectorAll('[data-testid="model-selector-effort-group-row"], [data-testid="model-selector-effort-group"]');
+      var targetRow = null;
+      for (var i = 0; i < rows.length; i++) {
+        var rt = (rows[i].textContent || '').toLowerCase();
+        if (currentBase && rt.indexOf(currentBase) !== -1) { targetRow = rows[i]; break; }
+      }
+      if (!targetRow && rows.length) targetRow = rows[0];
+      if (targetRow) {
+        try {
+          targetRow.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, composed: true }));
+          targetRow.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true, composed: true }));
+          targetRow.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, pointerType: 'touch' }));
+          targetRow.click();
+        } catch (e) {
+          targetRow.click();
+        }
+        setTimeout(function () { clickMatchingOption(10); }, 45);
+      } else {
+        cleanupStealth(!wasDrawerOpen);
+        showToast(t('effNoMatch'));
+      }
+    }
+
+    if (!wasDrawerOpen) {
+      stealthEffortRunning = true;
+      var hideStyle = document.getElementById('ag-pm-eff-stealth');
+      if (!hideStyle) {
+        hideStyle = document.createElement('style');
+        hideStyle.id = 'ag-pm-eff-stealth';
+        hideStyle.textContent = '[data-testid="model-selector-panel"],[data-testid="model-selector-effort-group"],[data-testid="model-selector-effort-option"],[role="menu"],[data-base-ui-portal],[data-floating-ui-portal],[data-testid="bottom-sheet"],[data-testid="bottom-sheet-backdrop"],.agy-overlay{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:none!important;}';
+        document.head.appendChild(hideStyle);
+      }
+      trig.click();
+      setTimeout(function () { openActiveModelSubmenu(10); }, 35);
+    } else {
+      openActiveModelSubmenu(6);
+    }
   }
 
   var uiEnhanceRaf = 0;
@@ -990,6 +1204,8 @@
       uiEnhanceRaf = 0;
       enhanceLongCodeBlocks();
       enhanceThinkingBars();
+      tagScrollButtons();
+      enhanceWorkingBadges();
       syncOverlayAvoidance();
       syncQuotaVial();
       syncGeneratingState();
@@ -1177,22 +1393,10 @@
     });
     document.body.appendChild(sb);
 
-    // 4B. Optional Quick Effort Slider Pill above Composer
+    // 4B. Optional Draggable Glowing Effort Slider above Composer
     var eb = document.createElement('div');
     eb.id = 'ag-prism-m-effort-bar';
-    [
-      { id: 'low', label: t('effLow') },
-      { id: 'medium', label: t('effMed') },
-      { id: 'high', label: t('effHigh') }
-    ].forEach(function (lv) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'ag-pm-eff-btn';
-      b.dataset.effort = lv.id;
-      b.textContent = lv.label;
-      b.addEventListener('click', function () { proxySwitchEffort(lv.id); });
-      eb.appendChild(b);
-    });
+    buildInteractiveEffortSlider(eb, false);
     document.body.appendChild(eb);
 
     // 5. Draggable Edge-Snap Floating Pill (with SVG Long-Press Charge Ring)
@@ -2000,7 +2204,8 @@
       var node = document.getElementById(id);
       if (node) node.remove();
     });
-    document.querySelectorAll('.ag-pm-code-fold-btn, .ag-pm-vial, .ag-pm-thought-dot, #ag-pm-eff-stealth').forEach(function (n) { n.remove(); });
+    document.querySelectorAll('.ag-pm-code-fold-btn, .ag-pm-vial, .ag-pm-thought-dot, .ag-pm-drawer-effort, #ag-pm-eff-stealth').forEach(function (n) { n.remove(); });
+    document.querySelectorAll('[data-ag-pm-working-pill]').forEach(function (n) { n.removeAttribute('data-ag-pm-working-pill'); });
     document.querySelectorAll('.ag-pm-thought-bar').forEach(function (n) {
       n.classList.remove('ag-pm-thought-bar');
       delete n.dataset.agPmThoughtStyled;
