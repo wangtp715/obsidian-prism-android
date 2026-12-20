@@ -772,28 +772,123 @@
   var activeMo = null;
   var activeTimers = [];
   var activeCleanups = [];
-  function enhanceDesktopPrismDom() {
-    // Tag composer cards with desktop Obsidian Prism prism-box refraction attributes
-    var cards = document.querySelectorAll('.surface-composer-card, .surface-composer');
-    for (var i = 0; i < cards.length; i++) {
-      var c = cards[i];
-      if (!c.hasAttribute('data-ag-cs-prism-box')) {
-        c.setAttribute('data-ag-cs-prism-box', '1');
-        c.style.setProperty('--ag-px', '28%');
-        c.style.setProperty('--ag-py', '0px');
-        c.addEventListener('pointermove', function (ev) {
-          var r = this.getBoundingClientRect();
-          this.style.setProperty('--ag-px', Math.round(ev.clientX - r.left) + 'px');
-          this.style.setProperty('--ag-py', Math.round(ev.clientY - r.top) + 'px');
-        }, { passive: true });
-      }
+  function enhanceLongCodeBlocks() {
+    var pres = document.querySelectorAll('pre');
+    for (var i = 0; i < pres.length; i++) {
+      var pre = pres[i];
+      if (pre.dataset.agPmFoldReady === '1') continue;
+      if (pre.closest('#ag-prism-m-sheet')) continue;
+      var codeEl = pre.querySelector('code') || pre;
+      var txt = codeEl.textContent || '';
+      var lines = txt.split('\n').length;
+      if (lines <= 15) continue;
+      pre.dataset.agPmFoldReady = '1';
+      pre.classList.add('ag-pm-code-folded');
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ag-pm-code-fold-btn';
+      btn.textContent = (getLang() === 'zh-CN' ? '展开代码 (' + lines + ' 行)' : 'Expand (' + lines + ' lines)');
+      (function (targetPre, toggleBtn, totalLines) {
+        toggleBtn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          var folded = targetPre.classList.toggle('ag-pm-code-folded');
+          toggleBtn.textContent = folded
+            ? (getLang() === 'zh-CN' ? '展开代码 (' + totalLines + ' 行)' : 'Expand (' + totalLines + ' lines)')
+            : (getLang() === 'zh-CN' ? '收起代码' : 'Collapse');
+        });
+      })(pre, btn, lines);
+      pre.appendChild(btn);
     }
   }
 
+  function syncOverlayAvoidance() {
+    var hasOverlay = false;
+    var sheet = document.getElementById('ag-prism-m-sheet');
+    if (sheet && sheet.classList.contains('open')) {
+      hasOverlay = true;
+    } else {
+      var nodes = document.querySelectorAll(
+        '[data-testid="bottom-sheet"],[data-testid="bottom-sheet-backdrop"],[data-testid="battle-overview-dropdown"],[data-testid="context-menu-popup"],[role="dialog"],.agy-overlay'
+      );
+      for (var i = 0; i < nodes.length; i++) {
+        var n = nodes[i];
+        if (n.closest('#ag-prism-m-sheet')) continue;
+        var st = window.getComputedStyle(n);
+        if (st && st.display !== 'none' && st.visibility !== 'hidden' && parseFloat(st.opacity || '1') > 0.05) {
+          var rect = n.getBoundingClientRect();
+          if (rect.width > 40 && rect.height > 40) {
+            hasOverlay = true;
+            break;
+          }
+        }
+      }
+    }
+    ['ag-prism-m-fab', 'ag-prism-m-cat', 'ag-prism-m-slashbar'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.classList.toggle('ag-overlay-hidden', hasOverlay);
+    });
+  }
+
+  function syncQuotaVial() {
+    var hosts = document.querySelectorAll('[data-testid="context-usage-indicator"]');
+    for (var i = 0; i < hosts.length; i++) {
+      var host = hosts[i];
+      var pct = 18;
+      var label = (host.getAttribute('aria-label') || host.getAttribute('title') || host.textContent || '');
+      var m = label.match(/(\d+(?:\.\d+)?)\s*%/);
+      if (m) {
+        pct = Math.max(0, Math.min(100, Math.round(parseFloat(m[1]))));
+      } else {
+        var circles = host.querySelectorAll('svg circle');
+        for (var j = 0; j < circles.length; j++) {
+          var da = parseFloat(circles[j].getAttribute('stroke-dasharray') || circles[j].style.strokeDasharray || '0');
+          var dof = parseFloat(circles[j].getAttribute('stroke-dashoffset') || circles[j].style.strokeDashoffset || '0');
+          if (da > 0 && !isNaN(dof)) {
+            pct = Math.max(0, Math.min(100, Math.round((1 - dof / da) * 100)));
+            break;
+          }
+        }
+      }
+      host.classList.add('ag-pm-vial-host');
+      var vial = host.querySelector('.ag-pm-vial');
+      if (!vial) {
+        vial = document.createElement('span');
+        vial.className = 'ag-pm-vial';
+        vial.innerHTML = '<span class="ag-pm-vial-liquid"></span>';
+        host.appendChild(vial);
+      }
+      var liq = vial.querySelector('.ag-pm-vial-liquid');
+      if (liq) liq.style.setProperty('--ag-vial-pct', pct + '%');
+      var level = pct >= 82 ? 'danger' : (pct >= 60 ? 'warn' : 'ok');
+      vial.setAttribute('data-level', level);
+    }
+  }
+
+  function syncGeneratingState() {
+    var generating = !!document.querySelector('[data-testid="input-cancel-button"], button[aria-label*="Stop"], button[aria-label*="停止"]');
+    var cards = document.querySelectorAll('.surface-composer-card, .surface-composer');
+    for (var i = 0; i < cards.length; i++) {
+      if (generating) cards[i].setAttribute('data-ag-generating', '1');
+      else cards[i].removeAttribute('data-ag-generating');
+    }
+  }
+
+  var uiEnhanceRaf = 0;
+  function scheduleMobileEnhancements() {
+    if (uiEnhanceRaf) return;
+    uiEnhanceRaf = requestAnimationFrame(function () {
+      uiEnhanceRaf = 0;
+      enhanceLongCodeBlocks();
+      syncOverlayAvoidance();
+      syncQuotaVial();
+      syncGeneratingState();
+    });
+  }
+
   function installObservers() {
-    enhanceDesktopPrismDom();
+    scheduleMobileEnhancements();
     var mo = new MutationObserver(function (mutations) {
-      enhanceDesktopPrismDom();
+      scheduleMobileEnhancements();
       if (cfg.streamFade) {
         for (var i = 0; i < mutations.length; i++) {
           var added = mutations[i].addedNodes;
@@ -1131,11 +1226,13 @@
     renderSheet();
     document.getElementById('ag-prism-m-backdrop').classList.add('open');
     document.getElementById('ag-prism-m-sheet').classList.add('open');
+    syncOverlayAvoidance();
   }
 
   function closeSheet() {
     document.getElementById('ag-prism-m-backdrop').classList.remove('open');
     document.getElementById('ag-prism-m-sheet').classList.remove('open');
+    syncOverlayAvoidance();
   }
 
   function bindSwipeClose(handleEl, sheetEl) {
@@ -1769,6 +1866,12 @@
       var node = document.getElementById(id);
       if (node) node.remove();
     });
+    document.querySelectorAll('.ag-pm-code-fold-btn, .ag-pm-vial').forEach(function (n) { n.remove(); });
+    document.querySelectorAll('pre[data-ag-pm-fold-ready]').forEach(function (n) {
+      n.classList.remove('ag-pm-code-folded');
+      delete n.dataset.agPmFoldReady;
+    });
+    document.querySelectorAll('.ag-pm-vial-host').forEach(function (n) { n.classList.remove('ag-pm-vial-host'); });
     window.__AG_PRISM_MOBILE_LOADED__ = false;
   }
   window.__AG_PRISM_TEARDOWN__ = teardown;

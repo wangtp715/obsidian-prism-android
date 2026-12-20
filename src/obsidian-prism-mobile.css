@@ -245,64 +245,263 @@ html[data-ag-cs-style][data-ag-prism-wp="1"][data-ag-prism-wallpaper="on"] :is(
   -webkit-backdrop-filter: blur(20px) saturate(1.35) !important;
 }
 
-/* --- 5B. Mobile-First Obsidian Prism Aesthetic (Portrait & Touch Optimized) --- */
-/* Topbar: Sleek Frosted Glass Header */
-html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) .agy-titlebar {
-  background: color-mix(in srgb, var(--ag-cs-tonal-1, #0D0F14) 76%, transparent) !important;
-  backdrop-filter: blur(14px) saturate(1.3);
-  -webkit-backdrop-filter: blur(14px) saturate(1.3);
-  border-bottom: 1px solid var(--ag-cs-border-1, rgba(255, 255, 255, 0.07)) !important;
+/* --- 5B. Mobile-First Liquid Glass & Obsidian Prism v2.0 (Portrait + Touch) --- */
+
+/* 1. Topbar: Smoked Frosted Glass + Soft Bottom Gradient Scrim */
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is(.agy-titlebar, header) {
+  position: relative;
+  background: linear-gradient(
+    180deg,
+    rgba(8, 10, 16, 0.72) 0%,
+    rgba(10, 12, 20, 0.48) 72%,
+    rgba(10, 12, 20, 0.0) 100%
+  ) !important;
+  backdrop-filter: blur(18px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 6px 20px -8px rgba(0, 0, 0, 0.45) !important;
 }
 
-/* Composer: Floating Obsidian Prism Glass Bar with Subtle Iridescent Top Rim */
+html[data-ag-cs-style][data-ag-cs-theme="light"]:not([data-ag-cs-palette="host"]) :is(.agy-titlebar, header) {
+  background: linear-gradient(
+    180deg,
+    rgba(248, 250, 255, 0.82) 0%,
+    rgba(248, 250, 255, 0.54) 76%,
+    rgba(248, 250, 255, 0.0) 100%
+  ) !important;
+  border-bottom-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+/* 2. iOS Liquid Glass User Bubbles (Edge Optical Refraction via mask-composite) */
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is(.agy-user-bubble, .agy-user-bubble-frame, .agy-user-bubble-tinted) {
+  position: relative !important;
+  background: rgba(12, 15, 24, 0.36) !important;
+  backdrop-filter: blur(20px) saturate(180%) brightness(1.06) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(180%) brightness(1.06) !important;
+  border: 1px solid transparent !important;
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.32),
+    inset 1px 0 0.5px rgba(255, 255, 255, 0.16),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.08),
+    0 10px 28px -8px rgba(0, 0, 0, 0.45),
+    0 2px 8px -2px rgba(0, 0, 0, 0.25) !important;
+  transition: transform 0.16s cubic-bezier(0.34, 1.4, 0.64, 1), box-shadow 0.2s ease, background-color 0.2s ease !important;
+  isolation: isolate;
+}
+
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is(.agy-user-bubble, .agy-user-bubble-frame, .agy-user-bubble-tinted)::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.25px;
+  pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(
+    138deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    color-mix(in srgb, var(--ag-prism-cobalt, #4285F4) 48%, rgba(255, 255, 255, 0.42)) 16%,
+    color-mix(in srgb, var(--ag-prism-iris, #9B72CB) 36%, rgba(255, 255, 255, 0.16)) 34%,
+    rgba(255, 255, 255, 0.05) 58%,
+    rgba(255, 255, 255, 0.04) 76%,
+    rgba(255, 255, 255, 0.24) 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  transition: opacity 0.18s ease, filter 0.18s ease;
+}
+
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is(.agy-user-bubble, .agy-user-bubble-frame, .agy-user-bubble-tinted):active {
+  transform: scale(0.985) !important;
+  background: rgba(16, 20, 32, 0.42) !important;
+}
+
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is(.agy-user-bubble, .agy-user-bubble-frame, .agy-user-bubble-tinted):active::before {
+  filter: brightness(1.32);
+}
+
+html[data-ag-cs-style][data-ag-cs-theme="light"]:not([data-ag-cs-palette="host"]) :is(.agy-user-bubble, .agy-user-bubble-frame, .agy-user-bubble-tinted) {
+  background: rgba(255, 255, 255, 0.56) !important;
+  backdrop-filter: blur(20px) saturate(175%) brightness(1.03) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(175%) brightness(1.03) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.06),
+    0 8px 24px -8px rgba(15, 23, 42, 0.16) !important;
+}
+
+/* 3. AI Response Text & Changed-Files Bar: Featherweight Liquid Glass Backing */
+html[data-ag-cs-style][data-ag-prism-wp="1"]:not([data-ag-cs-palette="host"]) :is(
+  [data-testid="agent-message-bubble"],
+  [data-testid="agent-response"],
+  [data-testid="planner-response-text"]
+) {
+  background: rgba(10, 12, 20, 0.28) !important;
+  backdrop-filter: blur(14px) saturate(145%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(145%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+  border-radius: 16px !important;
+  padding: 10px 13px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 16px -6px rgba(0, 0, 0, 0.28) !important;
+}
+
+html[data-ag-cs-style][data-ag-cs-theme="light"][data-ag-prism-wp="1"]:not([data-ag-cs-palette="host"]) :is(
+  [data-testid="agent-message-bubble"],
+  [data-testid="agent-response"],
+  [data-testid="planner-response-text"]
+) {
+  background: rgba(255, 255, 255, 0.58) !important;
+  border-color: rgba(15, 23, 42, 0.08) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 14px -6px rgba(15, 23, 42, 0.10) !important;
+}
+
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is(
+  [data-testid="changed-files-card"],
+  .agy-card,
+  .agy-callout,
+  .agy-takeover-card,
+  .agy-tip-card
+) {
+  background: rgba(12, 15, 24, 0.42) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  border-radius: 14px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 8px 22px -8px rgba(0, 0, 0, 0.42) !important;
+  backdrop-filter: blur(16px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(150%) !important;
+  transition: transform 0.16s cubic-bezier(0.34, 1.4, 0.64, 1) !important;
+}
+
+html[data-ag-cs-style][data-ag-cs-theme="light"]:not([data-ag-cs-palette="host"]) :is(
+  [data-testid="changed-files-card"],
+  .agy-card,
+  .agy-callout,
+  .agy-takeover-card,
+  .agy-tip-card
+) {
+  background: rgba(255, 255, 255, 0.72) !important;
+  border-color: rgba(15, 23, 42, 0.10) !important;
+}
+
+/* 4. Global Smoked Frosted Glass Unification (Overview Popup, Bottom Sheets, Dialogs, Menus) */
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is(
+  .agy-overlay,
+  .agy-dialog,
+  div[role="dialog"],
+  [data-testid="bottom-sheet"],
+  [data-testid="battle-overview-dropdown"],
+  [data-testid="context-menu-popup"],
+  [data-testid="context-menu-submenu-popup"],
+  [data-testid="app-logo-menu"]
+) {
+  background: rgba(12, 14, 22, 0.78) !important;
+  backdrop-filter: blur(24px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(165%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 16px 42px -10px rgba(0, 0, 0, 0.62) !important;
+}
+
+html[data-ag-cs-style][data-ag-cs-theme="light"]:not([data-ag-cs-palette="host"]) :is(
+  .agy-overlay,
+  .agy-dialog,
+  div[role="dialog"],
+  [data-testid="bottom-sheet"],
+  [data-testid="battle-overview-dropdown"],
+  [data-testid="context-menu-popup"],
+  [data-testid="context-menu-submenu-popup"],
+  [data-testid="app-logo-menu"]
+) {
+  background: rgba(248, 250, 255, 0.84) !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 14px 36px -10px rgba(15, 23, 42, 0.18) !important;
+}
+
+/* 5. Home Page: Side-by-Side Frosted Pill Buttons (Automations / Plugins) & Glass History Rows */
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) .agy-home :is([data-testid="automations-button"], [data-testid*="plugin"]) {
+  border-radius: 999px !important;
+  background: rgba(14, 17, 26, 0.48) !important;
+  backdrop-filter: blur(18px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 6px 18px -6px rgba(0, 0, 0, 0.36) !important;
+  transition: transform 0.15s cubic-bezier(0.34, 1.4, 0.64, 1), border-color 0.2s ease !important;
+}
+
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) .agy-home :is([data-testid="automations-button"], [data-testid*="plugin"]):active {
+  transform: scale(0.95) !important;
+  border-color: color-mix(in srgb, var(--ag-cs-accent, #669DF6) 55%, rgba(255, 255, 255, 0.3)) !important;
+}
+
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is([data-testid="conversation-row-history"], .agy-sidebar-row) {
+  border-radius: 13px !important;
+  background: rgba(14, 17, 26, 0.38) !important;
+  backdrop-filter: blur(14px) saturate(145%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(145%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  margin-bottom: 5px !important;
+  transition: transform 0.15s cubic-bezier(0.34, 1.4, 0.64, 1), background-color 0.18s ease, box-shadow 0.2s ease !important;
+}
+
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is([data-testid="conversation-row-history"], .agy-sidebar-row):active {
+  transform: scale(0.975) !important;
+  background: color-mix(in srgb, var(--ag-cs-accent, #669DF6) 18%, rgba(14, 17, 26, 0.54)) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 40%, transparent) !important;
+}
+
+html[data-ag-cs-style][data-ag-cs-theme="light"]:not([data-ag-cs-palette="host"]) :is([data-testid="conversation-row-history"], .agy-sidebar-row) {
+  background: rgba(255, 255, 255, 0.62) !important;
+  border-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+/* 6. Composer: Liquid Glass + 4-Color GPU Prism Breathing Rim (Focus & AI Generating) + Compact Footer */
 @keyframes agPrismRimShift {
-  0%   { background-position: 0% 50%; }
-  50%  { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
+  0%   { background-position: 0% 50%; opacity: 0.78; }
+  50%  { background-position: 100% 50%; opacity: 1; }
+  100% { background-position: 0% 50%; opacity: 0.78; }
 }
 
 html[data-ag-cs-style][data-ag-cs-composer="on"] .surface-composer-card,
 html[data-ag-cs-style][data-ag-cs-composer="on"] .surface-composer {
   position: relative !important;
-  background: color-mix(in srgb, var(--ag-cs-tonal-2, #13161E) 74%, transparent) !important;
-  backdrop-filter: blur(20px) saturate(1.45) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(1.45) !important;
-  border: 1px solid color-mix(in srgb, var(--ag-cs-accent, #669DF6) 24%, rgba(255, 255, 255, 0.13)) !important;
+  background: rgba(12, 15, 24, 0.56) !important;
+  backdrop-filter: blur(22px) saturate(175%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(175%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.13),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
     0 12px 32px -10px rgba(0, 0, 0, 0.58) !important;
   transition: border-color 0.22s ease, box-shadow 0.25s ease !important;
 }
 
 html[data-ag-cs-style][data-ag-cs-theme="light"][data-ag-cs-composer="on"] .surface-composer-card,
 html[data-ag-cs-style][data-ag-cs-theme="light"][data-ag-cs-composer="on"] .surface-composer {
-  background: color-mix(in srgb, #FFFFFF 82%, transparent) !important;
+  background: rgba(255, 255, 255, 0.78) !important;
   border-color: rgba(15, 23, 42, 0.14) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
     0 8px 26px -8px rgba(15, 23, 42, 0.16) !important;
 }
 
 html[data-ag-cs-style][data-ag-cs-composer="on"] .surface-composer-card:focus-within,
-html[data-ag-cs-style][data-ag-cs-composer="on"] .surface-composer:focus-within {
-  border-color: color-mix(in srgb, var(--ag-cs-accent, #669DF6) 65%, rgba(255, 255, 255, 0.24)) !important;
+html[data-ag-cs-style][data-ag-cs-composer="on"] .surface-composer-card[data-ag-generating="1"] {
+  border-color: color-mix(in srgb, var(--ag-cs-accent, #669DF6) 58%, rgba(255, 255, 255, 0.24)) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.20),
-    0 0 0 1px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 35%, transparent),
-    0 14px 36px -8px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 38%, rgba(0, 0, 0, 0.62)) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 0 0 1px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 32%, transparent),
+    0 14px 36px -8px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 36%, rgba(0, 0, 0, 0.62)) !important;
 }
 
-/* Signature 4-Color Obsidian Prism Refraction Rim (Touch/Focus Responsive, No Mouse Needed) */
 html[data-ag-cs-style][data-ag-cs-composer="on"] .surface-composer-card::after {
   content: "";
   position: absolute;
-  left: 16px;
-  right: 16px;
+  left: 14px;
+  right: 14px;
   top: -1px;
-  height: 1.8px;
+  height: 2px;
   border-radius: 99px;
   pointer-events: none;
-  opacity: calc(0.75 * var(--ag-ambient-mul, 0.85));
+  opacity: calc(0.62 * var(--ag-ambient-mul, 0.85));
   background: linear-gradient(
     90deg,
     transparent 0%,
@@ -313,92 +512,221 @@ html[data-ag-cs-style][data-ag-cs-composer="on"] .surface-composer-card::after {
     transparent 100%
   );
   background-size: 200% 100%;
+  will-change: background-position, opacity;
   transition: opacity 0.25s ease;
 }
 
-html[data-ag-cs-style][data-ag-cs-composer="on"] .surface-composer-card:focus-within::after {
+html[data-ag-cs-style][data-ag-cs-composer="on"] .surface-composer-card:focus-within::after,
+html[data-ag-cs-style][data-ag-cs-composer="on"] .surface-composer-card[data-ag-generating="1"]::after {
   opacity: 1;
-  animation: agPrismRimShift 4.5s ease-in-out infinite;
+  animation: agPrismRimShift 3.6s ease-in-out infinite;
 }
 
-/* User Message Bubbles: Sleek Portrait Obsidian Glass */
-html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is(.agy-user-bubble, .agy-user-bubble-frame, .agy-user-bubble-tinted) {
-  background: color-mix(in srgb, var(--ag-cs-tonal-3, #1A1E29) 72%, color-mix(in srgb, var(--ag-cs-accent, #669DF6) 15%, transparent)) !important;
-  border: 1px solid color-mix(in srgb, var(--ag-cs-accent, #669DF6) 24%, rgba(255, 255, 255, 0.11)) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 6px 20px -6px rgba(0, 0, 0, 0.42) !important;
-  backdrop-filter: blur(14px) saturate(1.3);
-  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+/* Compact Composer Bottom Toolbar (Maximize Model Name Space) */
+html[data-ag-cs-style] :is(.agy-composer-footer, [data-testid="input-box-bottom-toolbar"]) {
+  gap: 4px !important;
 }
 
-html[data-ag-cs-style][data-ag-cs-theme="light"]:not([data-ag-cs-palette="host"]) :is(.agy-user-bubble, .agy-user-bubble-frame, .agy-user-bubble-tinted) {
-  background: color-mix(in srgb, var(--ag-cs-bubble, #EAF1FB) 84%, transparent) !important;
-  border: 1px solid rgba(15, 23, 42, 0.10) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 4px 14px -4px rgba(15, 23, 42, 0.10) !important;
+html[data-ag-cs-style] :is(.agy-composer-footer, [data-testid="input-box-bottom-toolbar"]) button {
+  padding-left: 6px !important;
+  padding-right: 6px !important;
 }
 
-/* Clean Codex-Style Mobile Conversation Flow: Soften Cluttered Tool/Thought Cards */
-html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is(.agy-card, .agy-callout, .agy-takeover-card, .agy-tip-card) {
-  background: color-mix(in srgb, var(--ag-cs-tonal-2, #13161E) 70%, transparent) !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 6px 20px -8px rgba(0, 0, 0, 0.42) !important;
-  backdrop-filter: blur(12px) saturate(1.2);
-  -webkit-backdrop-filter: blur(12px) saturate(1.2);
+html[data-ag-cs-style] [data-testid="model-selector-trigger"] {
+  max-width: 56vw !important;
+  flex-shrink: 1 !important;
 }
 
-html[data-ag-cs-style][data-ag-cs-theme="light"]:not([data-ag-cs-palette="host"]) :is(.agy-card, .agy-callout, .agy-takeover-card, .agy-tip-card) {
-  background: color-mix(in srgb, #FFFFFF 82%, transparent) !important;
-  border-color: rgba(15, 23, 42, 0.10) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 6px 18px -6px rgba(15, 23, 42, 0.12) !important;
-}
-
-/* Thought Blocks: Subtle Left Accent Rail (Codex Feel for Portrait Reading) */
-html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is([data-testid*="thought"], [class*="thought"]) {
-  border-left-color: color-mix(in srgb, var(--ag-cs-accent, #669DF6) 45%, transparent) !important;
-}
-
-/* Code Blocks: Deep Obsidian Frosted Well, Smooth Horizontal Touch Scroll */
+/* 7. Code Blocks: Deep Frosted Obsidian Glass + Sticky Language Bar + Fold Toggle */
 html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) pre {
-  background: color-mix(in srgb, var(--ag-cs-tonal-0, #08090C) 78%, transparent) !important;
-  border: 1px solid rgba(255, 255, 255, 0.09) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 6px 18px -6px rgba(0, 0, 0, 0.45) !important;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  position: relative;
+  background: rgba(8, 10, 16, 0.58) !important;
+  backdrop-filter: blur(16px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(150%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  border-radius: 14px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 8px 22px -6px rgba(0, 0, 0, 0.48) !important;
   -webkit-overflow-scrolling: touch;
 }
 
 html[data-ag-cs-style][data-ag-cs-theme="light"]:not([data-ag-cs-palette="host"]) pre {
-  background: color-mix(in srgb, var(--ag-cs-tonal-1, #F4F7FB) 86%, transparent) !important;
-  border-color: rgba(15, 23, 42, 0.11) !important;
+  background: rgba(244, 247, 252, 0.78) !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
 }
 
-/* Touch-First Micro-Interactions (Active Press Spring on Buttons & Pills) */
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) pre > div:first-child:has(button) {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: rgba(14, 17, 26, 0.72) !important;
+  backdrop-filter: blur(14px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(150%) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-top-left-radius: 13px;
+  border-top-right-radius: 13px;
+}
+
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) pre button {
+  padding: 5px 10px !important;
+  border-radius: 8px !important;
+  background: rgba(255, 255, 255, 0.09) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  font-size: 12px !important;
+  transition: transform 0.14s cubic-bezier(0.34, 1.4, 0.64, 1), background-color 0.15s ease !important;
+}
+
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) pre button:active {
+  transform: scale(0.93) !important;
+  background: color-mix(in srgb, var(--ag-cs-accent, #669DF6) 28%, rgba(255, 255, 255, 0.12)) !important;
+}
+
+pre.ag-pm-code-folded {
+  max-height: 230px !important;
+  overflow: hidden !important;
+}
+
+pre.ag-pm-code-folded::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 54px;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(8, 10, 16, 0.92));
+  border-bottom-left-radius: 13px;
+  border-bottom-right-radius: 13px;
+}
+
+.ag-pm-code-fold-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  position: sticky;
+  left: 50%;
+  bottom: 6px;
+  margin: 6px auto 2px;
+  padding: 5px 12px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  background: rgba(16, 20, 32, 0.82) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  color: var(--foreground, #F2F4F8) !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+  z-index: 6;
+}
+
+/* 8. Glowing Shallow-Water Quota Vial (Morphs Native Context Ring) */
+[data-testid="context-usage-indicator"].ag-pm-vial-host {
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 2px 5px !important;
+}
+
+[data-testid="context-usage-indicator"].ag-pm-vial-host > svg {
+  display: none !important;
+}
+
+.ag-pm-vial {
+  position: relative;
+  width: 14px;
+  height: 22px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1.2px solid rgba(255, 255, 255, 0.28);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.25), 0 0 10px -2px var(--ag-vial-glow, rgba(102, 157, 246, 0.55));
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ag-pm-vial-liquid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--ag-vial-pct, 18%);
+  min-height: 22%;
+  background: linear-gradient(180deg, var(--ag-vial-top, #7DD3FC), var(--ag-vial-bot, #3B82F6));
+  transition: height 0.5s cubic-bezier(0.22, 1, 0.36, 1), background 0.4s ease;
+}
+
+@keyframes agVialWave {
+  0%, 100% { transform: translateX(-20%) translateY(0); }
+  50%      { transform: translateX(10%) translateY(-1.2px); }
+}
+
+.ag-pm-vial-liquid::before {
+  content: "";
+  position: absolute;
+  left: -30%;
+  right: -30%;
+  top: -2.5px;
+  height: 5px;
+  border-radius: 45%;
+  background: rgba(255, 255, 255, 0.55);
+  animation: agVialWave 2.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.ag-pm-vial::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2.5px;
+  width: 2.5px;
+  height: 12px;
+  border-radius: 99px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.58), transparent);
+}
+
+.ag-pm-vial[data-level="warn"] {
+  --ag-vial-top: #FDE047;
+  --ag-vial-bot: #F59E0B;
+  --ag-vial-glow: rgba(245, 158, 11, 0.65);
+}
+
+.ag-pm-vial[data-level="danger"] {
+  --ag-vial-top: #FDA4AF;
+  --ag-vial-bot: #EF4444;
+  --ag-vial-glow: rgba(239, 68, 68, 0.78);
+}
+
+/* 9. Touch-First Spring Micro-Interactions */
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is(.agy-button, .agy-pill, .agy-send-button, .agy-scroll-bottom) {
+  transition: transform 0.15s cubic-bezier(0.34, 1.4, 0.64, 1), box-shadow 0.2s ease, opacity 0.18s ease !important;
+}
+
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is(.agy-button, .agy-pill, .agy-send-button, .agy-scroll-bottom):active {
+  transform: scale(0.93) !important;
+}
+
 html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) .agy-send-button {
-  box-shadow: 0 0 16px -2px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 58%, transparent) !important;
-  transition: transform 0.14s cubic-bezier(0.34, 1.4, 0.64, 1), box-shadow 0.2s ease !important;
-}
-
-html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) .agy-send-button:active {
-  transform: scale(0.90) !important;
+  box-shadow: 0 0 16px -2px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 60%, transparent) !important;
 }
 
 html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) .agy-scroll-bottom {
-  background: color-mix(in srgb, var(--ag-cs-tonal-3, #1A1E29) 80%, transparent) !important;
-  border: 1px solid color-mix(in srgb, var(--ag-cs-accent, #669DF6) 34%, rgba(255, 255, 255, 0.14)) !important;
-  backdrop-filter: blur(14px) saturate(1.35) !important;
-  -webkit-backdrop-filter: blur(14px) saturate(1.35) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 6px 18px rgba(0, 0, 0, 0.42) !important;
-  transition: transform 0.14s cubic-bezier(0.34, 1.4, 0.64, 1) !important;
+  background: rgba(14, 18, 28, 0.72) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  backdrop-filter: blur(16px) saturate(155%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(155%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 6px 20px rgba(0, 0, 0, 0.44) !important;
 }
 
-html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) .agy-scroll-bottom:active {
-  transform: scale(0.92) !important;
+/* Thought Blocks: Subtle Left Accent Rail */
+html[data-ag-cs-style]:not([data-ag-cs-palette="host"]) :is([data-testid*="thought"], [class*="thought"]) {
+  border-left-color: color-mix(in srgb, var(--ag-cs-accent, #669DF6) 48%, transparent) !important;
 }
 
 /* Sidebar Active Row Glow Accent Bar */
 html[data-ag-cs-style][data-ag-cs-sidebar="on"] .agy-sidebar-row[aria-current="page"],
 html[data-ag-cs-style][data-ag-cs-sidebar="on"] .agy-sidebar-row[data-selected="true"] {
   position: relative;
-  background: color-mix(in srgb, var(--ag-cs-accent, #669DF6) 16%, transparent) !important;
+  background: color-mix(in srgb, var(--ag-cs-accent, #669DF6) 18%, rgba(14, 17, 26, 0.45)) !important;
   box-shadow: inset 3px 0 0 var(--ag-cs-accent, #669DF6) !important;
 }
 
@@ -523,10 +851,13 @@ html[data-ag-cs-theme="light"] #ag-prism-m-fab {
 
 #ag-prism-m-fab.ag-kb-hidden,
 #ag-prism-m-cat.ag-kb-hidden,
-#ag-prism-m-slashbar.ag-kb-hidden {
+#ag-prism-m-slashbar.ag-kb-hidden,
+#ag-prism-m-fab.ag-overlay-hidden,
+#ag-prism-m-cat.ag-overlay-hidden,
+#ag-prism-m-slashbar.ag-overlay-hidden {
   opacity: 0 !important;
   pointer-events: none !important;
-  transform: scale(0.85) !important;
+  transform: scale(0.84) !important;
 }
 
 #ag-prism-m-fab svg {
@@ -572,12 +903,14 @@ html[data-ag-cs-theme="light"] #ag-prism-m-fab {
   max-height: min(82vh, calc(var(--agy-vvh, 100vh) - 36px));
   display: flex;
   flex-direction: column;
-  border-top-left-radius: 22px;
-  border-top-right-radius: 22px;
-  background: var(--ag-cs-panel-bg, #13141A);
+  border-top-left-radius: 24px;
+  border-top-right-radius: 24px;
+  background: rgba(12, 14, 22, 0.80);
+  backdrop-filter: blur(26px) saturate(165%);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
   color: var(--foreground, #F2F2F5);
-  border-top: 1px solid var(--card-border, rgba(255, 255, 255, 0.12));
-  box-shadow: 0 -12px 42px rgba(0, 0, 0, 0.52);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 -14px 44px rgba(0, 0, 0, 0.58);
   transform: translateY(104%);
   transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
   padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -587,10 +920,10 @@ html[data-ag-cs-theme="light"] #ag-prism-m-fab {
 }
 
 html[data-ag-cs-theme="light"] #ag-prism-m-sheet {
-  background: var(--ag-cs-panel-bg, #FFFFFF);
+  background: rgba(248, 250, 255, 0.86);
   color: var(--foreground, #0F172A);
   border-top-color: rgba(15, 23, 42, 0.12);
-  box-shadow: 0 -10px 36px rgba(15, 23, 42, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 -10px 36px rgba(15, 23, 42, 0.16);
 }
 
 #ag-prism-m-sheet.open {
@@ -931,20 +1264,21 @@ html[data-ag-cs-theme="light"] #ag-prism-m-sheet {
   word-break: break-word;
 }
 
-/* --- 10. Mini Pixel Cat Companion --- */
+/* --- 10. Mini Pixel Cat Companion (Safe Corner, Never Blocks Last Chat Line or Settings) --- */
 #ag-prism-m-cat {
   position: fixed;
-  right: 16px;
-  bottom: 92px;
+  left: 10px;
+  bottom: calc(146px + env(safe-area-inset-bottom, 0px));
   z-index: 2147482900;
-  width: 46px;
-  height: 46px;
+  width: 36px;
+  height: 36px;
   display: none;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   user-select: none;
   touch-action: none;
+  opacity: 0.88;
   transition: opacity 0.22s ease, transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
   filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.38));
 }
@@ -967,8 +1301,8 @@ html[data-ag-cs-theme="light"] #ag-prism-m-sheet {
 }
 
 #ag-prism-m-cat svg {
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   image-rendering: pixelated;
   animation: agCatBreath 2.6s ease-in-out infinite;
 }
