@@ -431,9 +431,13 @@
         var cur = getInstalledAppVer();
         var isNewerVer = !!(tag && apkAsset && cmpSemver(tag, cur) > 0);
         var localBuildMs = parseIsoMs(BUILD_TS);
+        var hotInfo = (window.__AG_PRISM_HOT__ && window.__AG_PRISM_HOT__.getInfo) ? window.__AG_PRISM_HOT__.getInfo() : null;
+        var hotMode = hotInfo && hotInfo.mode;
+        var hotBuildMs = hotInfo && hotInfo.updatedAt ? parseIsoMs(hotInfo.updatedAt) : 0;
+        var effectiveLocalMs = Math.max(localBuildMs, hotBuildMs);
         var remoteAssetMs = apkAsset ? parseIsoMs(apkAsset.updated_at) : 0;
-        // 3-minute buffer avoids false positives from CI sign/upload latency on the current build
-        var isNewerBuild = !!(apkAsset && localBuildMs > 0 && remoteAssetMs > localBuildMs + 180000);
+        // Suppress skin hotfix false positives when running local hot-reload or when local/hot build is newer
+        var isNewerBuild = !!(hotMode !== 'local' && apkAsset && effectiveLocalMs > 0 && remoteAssetMs > effectiveLocalMs + 180000);
         if (isNewerVer || isNewerBuild) {
           updateState.hasUpdate = true;
           updateState.latestTag = tag || cur;
@@ -615,7 +619,7 @@
     html.setAttribute('data-ag-prism-perf', cfg.perfMode === 'battery' ? 'battery' : 'quality');
     html.setAttribute('data-ag-prism-compact', cfg.compactMode ? '1' : '0');
     html.setAttribute('data-ag-prism-live-think', cfg.liveThinkingBox !== false ? '1' : '0');
-    html.setAttribute('data-ag-pm-model-btn', cfg.modelBtnStyle === 'glass' ? 'glass' : 'transparent');
+    html.setAttribute('data-ag-pm-model-btn', 'transparent');
     html.setAttribute('data-ag-pm-scroll-arrows', cfg.scrollArrows === false ? '0' : '1');
     html.setAttribute('data-ag-pm-composer-anim', cfg.composerPrismAnim === false ? '0' : '1');
     html.style.setProperty('--ag-ambient-mul', String(cfg.ambient || '0.85'));
@@ -691,9 +695,9 @@
   function applyExtrasVisibility() {
     var onHome = !!document.querySelector('.agy-home');
     var cat = document.getElementById('ag-prism-m-cat');
-    if (cat) cat.classList.toggle('visible', !!cfg.pixelCat && !onHome);
+    if (cat) cat.classList.toggle('visible', true);
     var sb = document.getElementById('ag-prism-m-slashbar');
-    if (sb) sb.classList.toggle('visible', !!cfg.slashBar && !onHome);
+    if (sb) sb.classList.toggle('visible', false);
     var eb = document.getElementById('ag-prism-m-effort-bar');
     if (eb) eb.classList.toggle('visible', !!cfg.quickEffortBar && !onHome);
   }
@@ -1134,38 +1138,189 @@
 
   var composerResizeObs = null;
   var observedComposerEl = null;
+  function findBottomComposerCard() {
+    // 1. Primary: locate visible input/textarea/contenteditable with placeholder containing 随便提问 / Ask / @
+    var inputs = document.querySelectorAll('textarea, input, [contenteditable="true"]');
+    var bestCard = null;
+    var bestBottom = -1;
+    for (var j = 0; j < inputs.length; j++) {
+      var inp = inputs[j];
+      if (inp.closest('[data-testid="agent-response"], [data-testid="user-message"], #ag-prism-m-sheet')) continue;
+      var ph = String(inp.getAttribute('placeholder') || inp.getAttribute('aria-label') || '');
+      if (!/(随便提问|Ask anything|Ask|@|提及)/i.test(ph)) continue;
+      var ir = inp.getBoundingClientRect();
+      if (!ir || ir.height <= 0 || ir.width < 40) continue;
+      var card = inp.closest('.surface-composer-card, .surface-composer, form');
+      if (!card) {
+        var cur = inp.parentElement;
+        while (cur && cur !== document.body) {
+          var cr = cur.getBoundingClientRect();
+          if (cr.height > 40 && cr.height < 360 && cr.width > 180) {
+            if (cur.querySelector('[data-testid="model-selector-trigger"], button')) {
+              card = cur;
+              break;
+            }
+          }
+          cur = cur.parentElement;
+        }
+      }
+      if (!card) card = inp.parentElement;
+      if (!card) continue;
+      var r = card.getBoundingClientRect();
+      if (r.bottom > bestBottom) {
+        bestBottom = r.bottom;
+        bestCard = card;
+      }
+    }
+    if (bestCard) return bestCard;
+
+    // 2. Fallback: bottom-most .surface-composer-card / .surface-composer with an input inside
+    var cards = document.querySelectorAll('.surface-composer-card, .surface-composer');
+    for (var i = 0; i < cards.length; i++) {
+      var c = cards[i];
+      if (c.closest('[data-testid="agent-response"], [data-testid="user-message"], [data-testid="progress-updates-timeline"], #ag-prism-m-sheet')) continue;
+      var cr2 = c.getBoundingClientRect();
+      if (!cr2 || cr2.width < 120 || cr2.height <= 0) continue;
+      if (!c.querySelector('textarea, [contenteditable="true"]')) continue;
+      if (cr2.bottom > bestBottom) {
+        bestBottom = cr2.bottom;
+        bestCard = c;
+      }
+    }
+    return bestCard;
+  }
+
+  var isSyncingComposer = false;
+  var composerSyncTimer = null;
+  function scheduleComposerSync() {
+    if (composerSyncTimer) return;
+    composerSyncTimer = setTimeout(function () {
+      composerSyncTimer = null;
+      syncComposerAnchorPosition();
+    }, 120);
+  }
+  function setAttrIfNeeded(el, name, val) {
+    if (el && el.getAttribute(name) !== val) el.setAttribute(name, val);
+  }
   function syncComposerAnchorPosition() {
-    var card = document.querySelector('.surface-composer-card, .surface-composer');
-    var eb = document.getElementById('ag-prism-m-effort-bar');
-    var cat = document.getElementById('ag-prism-m-cat');
-    if (!card) return;
+    if (isSyncingComposer) return;
+    isSyncingComposer = true;
+    try {
+      var card = findBottomComposerCard();
+      var eb = document.getElementById('ag-prism-m-effort-bar');
+      var cat = document.getElementById('ag-prism-m-cat');
+      if (!card) return;
 
-    // Attach ResizeObserver once per mounted composer element
-    if (typeof ResizeObserver !== 'undefined' && observedComposerEl !== card) {
-      if (composerResizeObs) {
-        try { composerResizeObs.disconnect(); } catch (e) {}
+      // Re-create effort bar if React unmounted it during route transitions
+      if (!eb && cfg.quickEffortBar !== false && typeof buildInteractiveEffortSlider === 'function') {
+        eb = document.createElement('div');
+        eb.id = 'ag-prism-m-effort-bar';
+        buildInteractiveEffortSlider(eb, false);
+        if (typeof updateSliderVisual === 'function' && typeof detectCurrentEffort === 'function') {
+          updateSliderVisual(eb, detectCurrentEffort() || 'medium');
+        }
+        var onHomeNow = !!document.querySelector('.agy-home');
+        eb.classList.toggle('visible', !!cfg.quickEffortBar && !onHomeNow);
       }
-      observedComposerEl = card;
-      composerResizeObs = new ResizeObserver(function () {
-        syncComposerAnchorPosition();
-      });
-      composerResizeObs.observe(card);
-    }
 
-    var rect = card.getBoundingClientRect();
-    if (!rect || rect.height <= 0 || rect.top <= 0) return;
-    var vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 800;
-    var bottomOffset = Math.max(0, Math.round(vh - rect.top));
-
-    if (eb) {
-      eb.style.bottom = (bottomOffset + 8) + 'px';
-    }
-    if (cat) {
-      if (rect.height > 155) {
-        cat.classList.add('ag-overlay-hidden');
-      } else {
-        cat.style.bottom = (bottomOffset + 10) + 'px';
+      // Attach ResizeObserver once per mounted composer element (debounced)
+      if (typeof ResizeObserver !== 'undefined' && observedComposerEl !== card) {
+        if (composerResizeObs) {
+          try { composerResizeObs.disconnect(); } catch (e) {}
+        }
+        observedComposerEl = card;
+        composerResizeObs = new ResizeObserver(function () {
+          scheduleComposerSync();
+        });
+        composerResizeObs.observe(card);
       }
+
+      var rect = card.getBoundingClientRect();
+      if (!rect || rect.height <= 0 || rect.top <= 0) return;
+
+      var vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 800;
+
+      if (eb) {
+        // Keep effort bar detached in document.body so it NEVER affects composer card flex/auto-grow
+        if (eb.parentElement !== document.body) {
+          document.body.appendChild(eb);
+        }
+        eb.classList.remove('ag-kb-hidden');
+        // Always sit tightly right above the bottom input card (6px gap)
+        var newBottom = Math.max(8, Math.round(vh - rect.top + 6));
+        var curBottom = parseInt(eb.style.bottom, 10) || 0;
+        if (Math.abs(newBottom - curBottom) >= 4) {
+          eb.style.bottom = newBottom + 'px';
+        }
+        // Dynamically reserve space under "本机 / swarm_board" bar so slider sits cleanly between it and composer
+        var ebVisible = eb.classList.contains('visible') && !eb.classList.contains('ag-overlay-hidden');
+        var ebH = ebVisible ? (eb.getBoundingClientRect().height || 34) : 0;
+        var gapVal = ebVisible ? (Math.round(ebH) + 8) + 'px' : '0px';
+        if (document.documentElement.style.getPropertyValue('--ag-pm-proj-bar-gap') !== gapVal) {
+          document.documentElement.style.setProperty('--ag-pm-proj-bar-gap', gapVal);
+        }
+      }
+      // Tag the native "本机 / swarm / workspace" bar above composer only when attribute not already set
+      try {
+        var barScopes = [];
+        if (card.previousElementSibling) barScopes.push(card.previousElementSibling);
+        if (card.parentElement && card.parentElement.previousElementSibling) barScopes.push(card.parentElement.previousElementSibling);
+        if (card.parentElement) {
+          var matchedBtns = [];
+          var btns = card.parentElement.querySelectorAll('button, [role="button"]');
+          for (var bi = 0; bi < btns.length; bi++) {
+            var bt = btns[bi];
+            if (card.contains(bt) || bt.closest('#ag-prism-m-effort-bar, #ag-prism-m-sheet')) continue;
+            var btxt = (bt.textContent || '').trim();
+            if (/(本机|Local|swarm|项目|空间|workspace)/i.test(btxt)) {
+              setAttrIfNeeded(bt, 'data-ag-pm-project-bar', '1');
+              matchedBtns.push(bt);
+            }
+          }
+          // Clean stale row tags first, then tag ONLY the single shared row container above card
+          var oldRows = card.parentElement.querySelectorAll('[data-ag-pm-project-bar-row="1"]');
+          for (var oi = 0; oi < oldRows.length; oi++) oldRows[oi].removeAttribute('data-ag-pm-project-bar-row');
+          var sharedRow = null;
+          if (matchedBtns.length >= 2) {
+            var anc = matchedBtns[0].parentElement;
+            while (anc && anc !== document.body && anc !== card.parentElement) {
+              if (anc.contains(matchedBtns[1]) && !anc.contains(card)) {
+                sharedRow = anc;
+                break;
+              }
+              anc = anc.parentElement;
+            }
+          }
+          if (!sharedRow && card.previousElementSibling && card.previousElementSibling.id !== 'ag-prism-m-effort-bar') {
+            var ps = card.previousElementSibling;
+            var psRect = ps.getBoundingClientRect();
+            if (psRect && psRect.height > 0 && psRect.height <= 90 && /(本机|Local|swarm|项目|空间|workspace)/i.test(ps.textContent || '')) {
+              sharedRow = ps;
+            }
+          }
+          if (sharedRow) setAttrIfNeeded(sharedRow, 'data-ag-pm-project-bar-row', '1');
+        }
+        // Walk up 1~3 parent wrappers of the tagged project bar (stop before composer outer/scroll list)
+        var taggedBars = document.querySelectorAll('[data-ag-pm-project-bar="1"]');
+        for (var ti = 0; ti < taggedBars.length; ti++) {
+          var p = taggedBars[ti].parentElement;
+          var depth = 0;
+          while (p && p !== document.body && p !== card && depth < 3) {
+            var pr = p.getBoundingClientRect();
+            if (pr && pr.height > 260) break;
+            if (!p.contains(card) || (card.parentElement && p === card.parentElement && pr.height <= 260)) {
+              setAttrIfNeeded(p, 'data-ag-pm-project-bar-wrap', '1');
+            }
+            p = p.parentElement;
+            depth++;
+          }
+        }
+      } catch (e) {}
+      // If attachments/images are present inside the composer, skip dynamic geometry tweaks
+      var hasAttachment = !!card.querySelector('img, [data-testid*="attachment"], [class*="attachment"]');
+      if (hasAttachment) return;
+    } finally {
+      setTimeout(function () { isSyncingComposer = false; }, 16);
     }
   }
 
@@ -1708,6 +1863,10 @@
 
   function updateSliderVisual(rootEl, level, customPct) {
     if (!rootEl) return;
+    var normLevel = (level === 'low' || level === 'high') ? level : 'medium';
+    if (rootEl.getAttribute('data-effort') !== normLevel) {
+      rootEl.setAttribute('data-effort', normLevel);
+    }
     var pct = typeof customPct === 'number' ? Math.max(0, Math.min(100, customPct)) : (EFFORT_PCT[level] !== undefined ? EFFORT_PCT[level] : 50);
     var ratio = (pct / 100).toFixed(4);
     var track = rootEl.querySelector('.ag-pm-star-track');
@@ -2126,24 +2285,187 @@
     toast.id = 'ag-prism-m-toast';
     document.body.appendChild(toast);
 
-    // 3. Pixel Cat
+    // 3. Chibi Catgirl Desktop Pet (draggable, edge-snap, idle float & tap bubble)
     var cat = document.createElement('div');
     cat.id = 'ag-prism-m-cat';
-    cat.innerHTML = createPixelCatSvg();
-    cat.addEventListener('click', function () {
-      haptic(14);
-      catTapCount++;
-      cat.classList.add('hop');
-      setTimeout(function () { cat.classList.remove('hop'); }, 260);
-      if (catTapCount >= 5) {
-        catRainbow = !catRainbow;
-        catTapCount = 0;
-        cat.classList.toggle('rainbow', catRainbow);
-        showToast(t('toastCatRainbow'));
-      } else {
-        showToast(t('toastCatPurr'));
+    var catImgUrl = 'http://127.0.0.1:18420/chibi-catgirl-pet.png';
+    cat.innerHTML = '<div class="ag-cat-bubble"></div>'
+      + '<img class="ag-cat-img" src="' + catImgUrl + '" draggable="false" alt="猫猫桌宠">'
+      + '<div class="ag-cat-paw" aria-hidden="true">'
+      + '<svg viewBox="0 0 64 64" width="22" height="22">'
+      + '<defs><linearGradient id="agPawGrad" x1="0%" y1="0%" x2="100%" y2="100%">'
+      + '<stop offset="0%" stop-color="#7c83fd"/><stop offset="55%" stop-color="#b388ff"/><stop offset="100%" stop-color="#a855f7"/>'
+      + '</linearGradient></defs>'
+      + '<ellipse cx="14" cy="24" rx="5.5" ry="7.2" transform="rotate(-24 14 24)" fill="url(#agPawGrad)"/>'
+      + '<ellipse cx="25.5" cy="14.5" rx="5.5" ry="7.4" transform="rotate(-8 25.5 14.5)" fill="url(#agPawGrad)"/>'
+      + '<ellipse cx="38.5" cy="14.5" rx="5.5" ry="7.4" transform="rotate(8 38.5 14.5)" fill="url(#agPawGrad)"/>'
+      + '<ellipse cx="50" cy="24" rx="5.5" ry="7.2" transform="rotate(24 50 24)" fill="url(#agPawGrad)"/>'
+      + '<path d="M32 25c-9.5 0-17 7.6-17 15.2 0 5.6 4.2 9.3 9.4 9.3 3.2 0 5.4-1.3 7.6-1.3s4.4 1.3 7.6 1.3c5.2 0 9.4-3.7 9.4-9.3C49 32.6 41.5 25 32 25z" fill="url(#agPawGrad)"/>'
+      + '</svg></div>';
+    var catBubble = cat.querySelector('.ag-cat-bubble');
+    var catBubbleTimer = null;
+    var catLines = ['老大老大～', '喵呜！', '在忙嘛～', '摸摸头～', '❤️', '✨'];
+
+    function applyCatSavedPos() {
+      try {
+        var raw = localStorage.getItem('ag_prism_pet_pos');
+        if (!raw) return false;
+        var pos = JSON.parse(raw);
+        if (!pos || typeof pos.top !== 'number') return false;
+        var maxTop = Math.max(40, window.innerHeight - 96);
+        var clampedTop = Math.min(maxTop, Math.max(40, pos.top));
+        cat.style.bottom = 'auto';
+        cat.style.top = clampedTop + 'px';
+        if (pos.side === 'left') {
+          cat.style.left = '8px';
+          cat.style.right = 'auto';
+        } else {
+          cat.style.right = '8px';
+          cat.style.left = 'auto';
+        }
+        return true;
+      } catch (e) {
+        return false;
       }
-    });
+    }
+    applyCatSavedPos();
+
+    function showCatBubble(text) {
+      if (!catBubble) return;
+      catBubble.textContent = text;
+      catBubble.classList.add('show');
+      if (catBubbleTimer) clearTimeout(catBubbleTimer);
+      catBubbleTimer = setTimeout(function () {
+        catBubble.classList.remove('show');
+      }, 1500);
+    }
+
+    var petDrag = { active: false, moved: false, longPressed: false, holdTimer: null, startX: 0, startY: 0, origLeft: 0, origTop: 0 };
+    var petIdleTimer = null;
+    function resetPetIdleTimer() {
+      if (petIdleTimer) clearTimeout(petIdleTimer);
+      petIdleTimer = setTimeout(function () {
+        if (!petDrag.active) cat.classList.add('idle-orb');
+      }, 4500);
+    }
+    resetPetIdleTimer();
+
+    cat.addEventListener('contextmenu', function (e) { e.preventDefault(); e.stopPropagation(); });
+    cat.addEventListener('touchstart', function (e) {
+      if (!e.touches || !e.touches.length) return;
+      var t0 = e.touches[0];
+      var r = cat.getBoundingClientRect();
+      petDrag.active = true;
+      petDrag.moved = false;
+      petDrag.longPressed = false;
+      petDrag.startX = t0.clientX;
+      petDrag.startY = t0.clientY;
+      petDrag.origLeft = r.left;
+      petDrag.origTop = r.top;
+      if (petIdleTimer) clearTimeout(petIdleTimer);
+      if (petDrag.holdTimer) clearTimeout(petDrag.holdTimer);
+      petDrag.holdTimer = setTimeout(function () {
+        if (petDrag.active && !petDrag.moved) {
+          petDrag.longPressed = true;
+          haptic(20);
+          cat.classList.remove('idle-orb');
+          openSheet();
+          resetPetIdleTimer();
+        }
+      }, 550);
+    }, { passive: true });
+    cat.addEventListener('touchmove', function (e) {
+      if (!petDrag.active || !e.touches || !e.touches.length) return;
+      var t0 = e.touches[0];
+      var dx = t0.clientX - petDrag.startX;
+      var dy = t0.clientY - petDrag.startY;
+      if (!petDrag.moved && Math.hypot(dx, dy) > 8) {
+        petDrag.moved = true;
+        if (petDrag.holdTimer) { clearTimeout(petDrag.holdTimer); petDrag.holdTimer = null; }
+        cat.classList.add('dragging');
+      }
+      if (petDrag.moved) {
+        if (e.cancelable) e.preventDefault();
+        var wNow = cat.classList.contains('idle-orb') ? 35 : 54;
+        var hNow = cat.classList.contains('idle-orb') ? 35 : 62;
+        var nx = Math.max(0, Math.min(window.innerWidth - wNow, petDrag.origLeft + dx));
+        var ny = Math.max(24, Math.min(window.innerHeight - hNow - 6, petDrag.origTop + dy));
+        cat.style.left = nx + 'px';
+        cat.style.top = ny + 'px';
+        cat.style.right = 'auto';
+        cat.style.bottom = 'auto';
+      }
+    }, { passive: false });
+    function finishPetTouch() {
+      if (!petDrag.active) return;
+      petDrag.active = false;
+      if (petDrag.holdTimer) { clearTimeout(petDrag.holdTimer); petDrag.holdTimer = null; }
+      cat.classList.remove('dragging');
+      if (petDrag.longPressed) {
+        resetPetIdleTimer();
+        return;
+      }
+      if (petDrag.moved) {
+        var r = cat.getBoundingClientRect();
+        var side = (r.left + r.width / 2) < window.innerWidth / 2 ? 'left' : 'right';
+        var finalTop = Math.max(40, Math.min(window.innerHeight - 96, Math.round(r.top)));
+        cat.style.top = finalTop + 'px';
+        cat.style.bottom = 'auto';
+        if (side === 'left') {
+          cat.style.left = '8px';
+          cat.style.right = 'auto';
+        } else {
+          cat.style.right = '8px';
+          cat.style.left = 'auto';
+        }
+        try {
+          localStorage.setItem('ag_prism_pet_pos', JSON.stringify({ side: side, top: finalTop }));
+        } catch (e) {}
+      } else if (cat.classList.contains('idle-orb')) {
+        // Expand from orb to full catgirl mode
+        haptic(12);
+        cat.classList.remove('idle-orb');
+        cat.classList.remove('hop');
+        void cat.offsetWidth;
+        cat.classList.add('hop');
+        setTimeout(function () { cat.classList.remove('hop'); }, 480);
+      } else {
+        haptic(14);
+        cat.classList.remove('hop');
+        void cat.offsetWidth;
+        cat.classList.add('hop');
+        setTimeout(function () { cat.classList.remove('hop'); }, 480);
+        var line = catLines[Math.floor(Math.random() * catLines.length)];
+        showCatBubble(line);
+      }
+      resetPetIdleTimer();
+    }
+    cat.addEventListener('touchend', finishPetTouch, { passive: true });
+    cat.addEventListener('touchcancel', finishPetTouch, { passive: true });
+    // Ensure latest local hot-reload CSS is injected at the end of <head> and supersedes builtin CSS
+    try {
+      var hInfoCss = window.__AG_PRISM_HOT__ && window.__AG_PRISM_HOT__.getInfo ? window.__AG_PRISM_HOT__.getInfo() : null;
+      if (hInfoCss && hInfoCss.mode === 'local') {
+        fetch('http://127.0.0.1:18420/obsidian-prism-mobile.css?t=' + Date.now(), { cache: 'no-store' })
+          .then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.text();
+          })
+          .then(function (cssText) {
+            if (!cssText) throw new Error('EMPTY CSS');
+            var oldBuiltin = document.getElementById('ag-prism-m-builtin-css');
+            if (oldBuiltin) oldBuiltin.remove();
+            var hotStyle = document.getElementById('ag-prism-m-hot-css');
+            if (!hotStyle) {
+              hotStyle = document.createElement('style');
+              hotStyle.id = 'ag-prism-m-hot-css';
+            }
+            hotStyle.textContent = cssText;
+            document.head.appendChild(hotStyle);
+          })
+          .catch(function () {});
+      }
+    } catch (e) {}
     document.body.appendChild(cat);
 
     // 4. Quick Slash Bar
@@ -2182,6 +2504,10 @@
       + '<circle class="ag-fab-ring-track" cx="26" cy="26" r="23"></circle>'
       + '<circle class="ag-fab-ring-prog" cx="26" cy="26" r="23"></circle>'
       + '</svg>';
+    fab.addEventListener('contextmenu', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    });
     document.body.appendChild(fab);
     initFabDrag(fab);
 
@@ -2332,6 +2658,10 @@
 
   function openSheet() {
     try {
+      var sel = window.getSelection && window.getSelection();
+      if (sel && typeof sel.removeAllRanges === 'function') sel.removeAllRanges();
+    } catch (e) {}
+    try {
       renderSheet();
     } catch (err) {
       var sh = document.getElementById('ag-prism-m-sheet');
@@ -2343,42 +2673,89 @@
         }
       }
     }
-    document.getElementById('ag-prism-m-backdrop').classList.add('open');
-    document.getElementById('ag-prism-m-sheet').classList.add('open');
+    var bd = document.getElementById('ag-prism-m-backdrop');
+    var shEl = document.getElementById('ag-prism-m-sheet');
+    if (bd) bd.classList.add('open');
+    if (shEl) shEl.classList.add('open');
     syncOverlayAvoidance();
   }
 
   function closeSheet() {
-    document.getElementById('ag-prism-m-backdrop').classList.remove('open');
-    document.getElementById('ag-prism-m-sheet').classList.remove('open');
+    var bd = document.getElementById('ag-prism-m-backdrop');
+    var shEl = document.getElementById('ag-prism-m-sheet');
+    if (bd) bd.classList.remove('open');
+    if (shEl) {
+      shEl.style.transition = '';
+      shEl.style.transform = '';
+      shEl.classList.remove('open');
+    }
     syncOverlayAvoidance();
   }
 
   function bindSwipeClose(handleEl, sheetEl) {
-    var startY = 0, active = false, dy = 0;
-    handleEl.addEventListener('pointerdown', function (e) {
-      if (e.target && e.target.closest('button')) return;
+    if (!sheetEl || sheetEl.dataset.agPmSwipeBound === '1') return;
+    sheetEl.dataset.agPmSwipeBound = '1';
+    var startY = 0, active = false, dy = 0, dragging = false;
+    function startDrag(clientY, target) {
+      if (target && target.closest && target.closest('input[type="range"], .ag-pm-range')) return false;
+      var bodyEl = sheetEl.querySelector('.ag-pm-body');
+      if (bodyEl && bodyEl.scrollTop > 1) return false;
       active = true;
-      startY = e.clientY;
+      dragging = false;
+      startY = clientY;
       dy = 0;
-      sheetEl.style.transition = 'none';
-      handleEl.setPointerCapture(e.pointerId);
-    });
-    handleEl.addEventListener('pointermove', function (e) {
+      return true;
+    }
+    function moveDrag(clientY, ev) {
       if (!active) return;
-      dy = Math.max(0, e.clientY - startY);
+      var rawDy = clientY - startY;
+      if (rawDy <= 0) {
+        if (!dragging) return;
+        dy = 0;
+      } else {
+        var bodyEl = sheetEl.querySelector('.ag-pm-body');
+        if (bodyEl && bodyEl.scrollTop > 1) {
+          active = false;
+          dragging = false;
+          sheetEl.style.transition = '';
+          sheetEl.style.transform = '';
+          return;
+        }
+        dragging = true;
+        dy = rawDy;
+        if (ev && ev.cancelable) ev.preventDefault();
+      }
+      sheetEl.style.transition = 'none';
       sheetEl.style.transform = 'translateY(' + dy + 'px)';
-    });
-    function finish(e) {
+    }
+    function endDrag() {
       if (!active) return;
       active = false;
-      sheetEl.style.transition = '';
-      sheetEl.style.transform = '';
-      try { handleEl.releasePointerCapture(e.pointerId); } catch (err) {}
-      if (dy > 80) closeSheet();
+      if (!dragging) {
+        dy = 0;
+        return;
+      }
+      dragging = false;
+      if (dy > 70) {
+        sheetEl.style.transition = 'transform 0.18s ease-out';
+        sheetEl.style.transform = 'translateY(100%)';
+        setTimeout(function () { closeSheet(); }, 160);
+      } else {
+        sheetEl.style.transition = 'transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)';
+        sheetEl.style.transform = '';
+      }
+      dy = 0;
     }
-    handleEl.addEventListener('pointerup', finish);
-    handleEl.addEventListener('pointercancel', finish);
+    sheetEl.addEventListener('touchstart', function (e) {
+      if (!e.touches || !e.touches.length) return;
+      startDrag(e.touches[0].clientY, e.target);
+    }, { passive: true });
+    sheetEl.addEventListener('touchmove', function (e) {
+      if (!active || !e.touches || !e.touches.length) return;
+      moveDrag(e.touches[0].clientY, e);
+    }, { passive: false });
+    sheetEl.addEventListener('touchend', endDrag, { passive: true });
+    sheetEl.addEventListener('touchcancel', endDrag, { passive: true });
   }
 
   function el(tag, cls, text) {
@@ -2452,11 +2829,11 @@
     var tabs = [
       { id: 'appearance', label: t('tabAppearance') },
       { id: 'wallpaper', label: t('tabWallpaper') },
-      { id: 'ai', label: t('tabAI') },
       { id: 'tools', label: t('tabTools') }
     ];
     tabs.forEach(function (tb) {
-      var b = el('button', 'ag-pm-tab' + (activeTab === tb.id ? ' active' : ''), tb.label);
+      var isAct = activeTab === tb.id || (tb.id === 'tools' && activeTab === 'ai');
+      var b = el('button', 'ag-pm-tab' + (isAct ? ' active' : ''), tb.label);
       b.addEventListener('click', function () {
         haptic(8);
         activeTab = tb.id;
@@ -2469,101 +2846,6 @@
     var body = el('div', 'ag-pm-body');
 
     if (activeTab === 'appearance') {
-      // Theme Grid
-      var secT = el('div', 'ag-pm-section');
-      secT.appendChild(el('div', 'ag-pm-sec-title', t('secTheme')));
-      var grid = el('div', 'ag-pm-theme-grid');
-      var themes = [
-        { id: 'obsidian', name: t('themeObsidian'), bg: 'linear-gradient(135deg,#09090B,#181922)', dot: '#669DF6' },
-        { id: 'warm', name: t('themeWarm'), bg: 'linear-gradient(135deg,#10100F,#23201D)', dot: '#D97757' },
-        { id: 'oled', name: t('themeOled'), bg: '#000000', dot: '#34D399' },
-        { id: 'crystal', name: t('themeCrystal'), bg: 'linear-gradient(135deg,#E8EEF6,#FFFFFF)', dot: '#2563EB' },
-        { id: 'alabaster', name: t('themeAlabaster'), bg: 'linear-gradient(135deg,#EBE6DC,#FBF9F5)', dot: '#C25934' },
-        { id: 'host', name: t('themeHost'), bg: 'linear-gradient(135deg,#1E293B,#475569)', dot: '#94A3B8' }
-      ];
-      themes.forEach(function (th) {
-        var card = el('button', 'ag-pm-theme-card' + (!cfg.followSystem && cfg.themePreset === th.id ? ' active' : ''));
-        var sw = el('div', 'ag-pm-swatch');
-        sw.style.background = th.bg;
-        var d = el('span', 'ag-pm-swatch-dot');
-        d.style.background = th.dot;
-        sw.appendChild(d);
-        card.appendChild(sw);
-        card.appendChild(el('span', '', th.name));
-        card.addEventListener('click', function () {
-          haptic(12);
-          cfg.followSystem = false;
-          cfg.themePreset = th.id;
-          if (th.id === 'obsidian' || th.id === 'warm' || th.id === 'oled') cfg.darkFallback = th.id;
-          if (th.id === 'crystal' || th.id === 'alabaster') cfg.lightFallback = th.id;
-          saveConfig();
-          applyThemeAndStyles();
-          renderSheet();
-        });
-        grid.appendChild(card);
-      });
-      secT.appendChild(grid);
-      secT.appendChild(makeToggleRow(t('followSys'), t('followSysSub'), cfg.followSystem, function (v) {
-        cfg.followSystem = v; saveConfig(); applyThemeAndStyles(); renderSheet();
-      }));
-      body.appendChild(secT);
-
-      // Accents
-      var secA = el('div', 'ag-pm-section');
-      secA.appendChild(el('div', 'ag-pm-sec-title', t('secAccent')));
-      var accRow = el('div', 'ag-pm-pill-row');
-      var accents = [
-        { id: 'follow', name: t('accFollow'), color: 'conic-gradient(#4285F4,#9B72CB,#EA4335,#FBBC04,#4285F4)' },
-        { id: 'cobalt', name: t('accCobalt'), color: '#669DF6' },
-        { id: 'iris', name: t('accIris'), color: '#A58AF8' },
-        { id: 'amber', name: t('accAmber'), color: '#F2B84B' },
-        { id: 'emerald', name: t('accEmerald'), color: '#34D399' },
-        { id: 'mono', name: t('accMono'), color: '#94A3B8' }
-      ];
-      accents.forEach(function (ac) {
-        var chip = el('button', 'ag-pm-chip' + (cfg.accent === ac.id ? ' active' : ''));
-        var dot = el('span', 'ag-pm-dot');
-        dot.style.background = ac.color;
-        chip.appendChild(dot);
-        chip.appendChild(el('span', '', ac.name));
-        chip.addEventListener('click', function () {
-          haptic(10);
-          cfg.accent = ac.id; saveConfig(); applyThemeAndStyles(); renderSheet();
-        });
-        accRow.appendChild(chip);
-      });
-      secA.appendChild(accRow);
-      body.appendChild(secA);
-
-      // Typography & Perf
-      var secL = el('div', 'ag-pm-section');
-      secL.appendChild(el('div', 'ag-pm-sec-title', t('secLayout')));
-      var cRow = el('div', 'ag-pm-pill-row');
-      [['sharp', t('cornerSharp')], ['balanced', t('cornerBalanced')], ['soft', t('cornerSoft')]].forEach(function (c) {
-        var b = el('button', 'ag-pm-chip' + (cfg.corners === c[0] ? ' active' : ''), c[1]);
-        b.addEventListener('click', function () {
-          haptic(8); cfg.corners = c[0]; saveConfig(); applyThemeAndStyles(); renderSheet();
-        });
-        cRow.appendChild(b);
-      });
-      secL.appendChild(cRow);
-      secL.appendChild(makeRangeRow(t('fontScale'), 90, 125, 5, cfg.fontScale, '%', function (v) {
-        cfg.fontScale = v; saveConfig(); applyThemeAndStyles();
-      }));
-      secL.appendChild(makeToggleRow(t('cjkTypo'), t('cjkTypoSub'), cfg.cjkTypo, function (v) {
-        cfg.cjkTypo = v; saveConfig(); applyThemeAndStyles(); renderSheet();
-      }));
-      secL.appendChild(makeToggleRow(t('compactMode'), t('compactModeSub'), cfg.compactMode, function (v) {
-        cfg.compactMode = v; saveConfig(); applyThemeAndStyles(); renderSheet();
-      }));
-      secL.appendChild(makeToggleRow(t('perfMode'), t('perfModeSub'), cfg.perfMode === 'battery', function (v) {
-        cfg.perfMode = v ? 'battery' : 'quality'; saveConfig(); applyThemeAndStyles(); renderSheet();
-      }));
-      secL.appendChild(makeToggleRow(t('haptics'), t('hapticsSub'), cfg.haptics, function (v) {
-        cfg.haptics = v; saveConfig(); renderSheet();
-      }));
-      body.appendChild(secL);
-
       // Liquid Glass Live Tuning
       var secG = el('div', 'ag-pm-section');
       secG.appendChild(el('div', 'ag-pm-sec-title', t('secGlass')));
@@ -2646,6 +2928,14 @@
       body.appendChild(secW);
 
     } else if (activeTab === 'ai') {
+      var backBtn = el('button', 'ag-pm-btn', getLang() === 'zh-CN' ? '← 返回工具' : '← Back to Tools');
+      backBtn.style.marginBottom = '10px';
+      backBtn.addEventListener('click', function () {
+        haptic(8);
+        activeTab = 'tools';
+        renderSheet();
+      });
+      body.appendChild(backBtn);
       var secAI = el('div', 'ag-pm-section');
       secAI.appendChild(el('div', 'ag-pm-sec-title', t('secTr')));
       var modeRow = el('div', 'ag-pm-pill-row');
@@ -2737,24 +3027,20 @@
       body.appendChild(secAI);
 
     } else {
+      // Secondary entry to AI Translation sub-panel
+      var aiEntryBtn = el('button', 'ag-pm-btn', getLang() === 'zh-CN' ? 'AI 翻译设置  →' : 'AI Translation Settings  →');
+      aiEntryBtn.style.width = '100%';
+      aiEntryBtn.style.marginBottom = '10px';
+      aiEntryBtn.style.textAlign = 'left';
+      aiEntryBtn.addEventListener('click', function () {
+        haptic(8);
+        activeTab = 'ai';
+        renderSheet();
+      });
+      body.appendChild(aiEntryBtn);
+
       var secE = el('div', 'ag-pm-section');
       secE.appendChild(el('div', 'ag-pm-sec-title', t('secExtras')));
-
-      // Model Selector Button Style (2-option pill)
-      secE.appendChild(el('div', 'ag-pm-row-sub', t('modelBtnStyle')));
-      var mbRow = el('div', 'ag-pm-pill-row');
-      mbRow.style.marginBottom = '10px';
-      [
-        ['transparent', t('modelBtnTransparent')],
-        ['glass', t('modelBtnGlass')]
-      ].forEach(function (opt) {
-        var b = el('button', 'ag-pm-chip' + ((cfg.modelBtnStyle || 'transparent') === opt[0] ? ' active' : ''), opt[1]);
-        b.addEventListener('click', function () {
-          cfg.modelBtnStyle = opt[0]; saveConfig(); applyThemeAndStyles(); renderSheet();
-        });
-        mbRow.appendChild(b);
-      });
-      secE.appendChild(mbRow);
 
       secE.appendChild(makeToggleRow(t('quickEffortBar'), t('quickEffortBarSub'), !!cfg.quickEffortBar, function (v) {
         cfg.quickEffortBar = v; saveConfig(); syncQuickEffortBar(); renderSheet();
@@ -2784,12 +3070,22 @@
       secE.appendChild(makeToggleRow(t('streamFade'), t('streamFadeSub'), cfg.streamFade, function (v) {
         cfg.streamFade = v; saveConfig(); renderSheet();
       }));
-      secE.appendChild(makeToggleRow(t('pixelCat'), t('pixelCatSub'), cfg.pixelCat, function (v) {
-        cfg.pixelCat = v; saveConfig(); applyExtrasVisibility(); renderSheet();
-      }));
-      secE.appendChild(makeToggleRow(t('slashBar'), t('slashBarSub'), cfg.slashBar, function (v) {
-        cfg.slashBar = v; saveConfig(); applyExtrasVisibility(); renderSheet();
-      }));
+      var rstPetBtn = el('button', 'ag-pm-btn', getLang() === 'zh-CN' ? '重置猫娘桌宠位置' : 'Reset Catgirl Position');
+      rstPetBtn.style.marginTop = '4px';
+      rstPetBtn.style.width = '100%';
+      rstPetBtn.addEventListener('click', function () {
+        try { localStorage.removeItem('ag_prism_pet_pos'); } catch (e) {}
+        var cEl = document.getElementById('ag-prism-m-cat');
+        if (cEl) {
+          cEl.style.left = '';
+          cEl.style.top = '';
+          cEl.style.right = '8px';
+          cEl.style.bottom = 'calc(136px + env(safe-area-inset-bottom, 0px))';
+          cEl.classList.remove('idle-orb');
+        }
+        showToast(getLang() === 'zh-CN' ? '已重置猫娘桌宠位置' : 'Pet position reset');
+      });
+      secE.appendChild(rstPetBtn);
       body.appendChild(secE);
 
       if (window.__AG_PRISM_HOT__) {

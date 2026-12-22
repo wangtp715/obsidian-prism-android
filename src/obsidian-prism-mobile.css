@@ -657,6 +657,52 @@ html[data-ag-cs-style][data-ag-cs-composer="on"] .surface-composer-card[data-ag-
   will-change: background-position, opacity;
 }
 
+/* Always keep native "本机 / swarm / workspace" bar and its 1~3 parent wrappers locked in place */
+html[data-ag-cs-style] [data-ag-pm-project-bar="1"],
+html[data-ag-cs-style] [data-ag-pm-project-bar-wrap="1"] {
+  position: relative !important;
+  z-index: 35 !important;
+  transform: none !important;
+  translate: none !important;
+  margin-bottom: 0 !important;
+  bottom: auto !important;
+  top: auto !important;
+  max-height: none !important;
+  height: auto !important;
+  overflow: visible !important;
+  transition: none !important;
+  animation: none !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+
+html[data-ag-cs-style] [data-ag-pm-project-bar-row="1"] {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  margin-bottom: var(--ag-pm-proj-bar-gap, 42px) !important;
+}
+
+html[data-ag-cs-style] [data-ag-pm-project-bar="1"],
+html[data-ag-cs-style] [data-ag-pm-project-bar="1"] :is(button, a, span, div) {
+  transform: none !important;
+  translate: none !important;
+  transition: none !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  color: rgba(255, 255, 255, 0.94) !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.72) !important;
+}
+
+html[data-ag-cs-style] [data-ag-pm-project-bar="1"] svg {
+  opacity: 1 !important;
+  visibility: visible !important;
+  color: rgba(255, 255, 255, 0.92) !important;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.65)) !important;
+}
+
 /* Static low-power composer border when Prism Animation toggle is OFF */
 html[data-ag-cs-style][data-ag-pm-composer-anim="0"] .surface-composer-card:focus-within::before,
 html[data-ag-cs-style][data-ag-pm-composer-anim="0"] .surface-composer-card[data-ag-generating="1"]::before {
@@ -1227,7 +1273,11 @@ html[data-ag-pm-dsh-active="1"] [data-ag-pm-has-dsh="1"] [data-testid="thinking-
   z-index: 36;
   display: none;
   align-items: center;
+  justify-content: center;
   gap: 8px;
+  width: fit-content;
+  max-width: calc(100% - 16px);
+  margin: 0;
   padding: 4px 10px 4px 5px;
   border-radius: 999px;
   background: rgba(12, 11, 24, 0.42);
@@ -1235,9 +1285,11 @@ html[data-ag-pm-dsh-active="1"] [data-ag-pm-has-dsh="1"] [data-testid="thinking-
   -webkit-backdrop-filter: blur(18px) saturate(175%);
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 20px -6px rgba(0, 0, 0, 0.48);
-  transition: opacity 0.2s ease, transform 0.2s ease, bottom 0.12s ease-out;
+  transition: opacity 0.2s ease !important;
   touch-action: none;
   user-select: none;
+  flex-shrink: 0 !important;
+  contain: layout style;
 }
 
 #ag-prism-m-effort-bar.visible {
@@ -1246,9 +1298,10 @@ html[data-ag-pm-dsh-active="1"] [data-ag-pm-has-dsh="1"] [data-testid="thinking-
 
 #ag-prism-m-effort-bar.ag-kb-hidden,
 #ag-prism-m-effort-bar.ag-overlay-hidden {
+  display: none !important;
   opacity: 0 !important;
   pointer-events: none !important;
-  transform: translateX(-50%) scale(0.90) !important;
+  transform: scale(0.95) !important;
 }
 
 #ag-prism-m-effort-bar .ag-pm-star-track {
@@ -1373,6 +1426,36 @@ html[data-ag-pm-dsh-active="1"] [data-ag-pm-has-dsh="1"] [data-testid="thinking-
   animation: agStarTwinkleB 3.4s ease-in-out infinite;
 }
 
+@keyframes agStarFlow {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+[data-effort="low"] .ag-pm-star-fill::before {
+  animation: agStarTwinkleA 5.5s ease-in-out infinite !important;
+}
+[data-effort="low"] .ag-pm-star-fill::after {
+  animation: agStarTwinkleB 6.2s ease-in-out infinite !important;
+}
+
+[data-effort="medium"] .ag-pm-star-fill::before {
+  background-size: 200% 100%;
+  animation: agStarTwinkleA 2.8s ease-in-out infinite, agStarFlow 4.2s linear infinite !important;
+}
+[data-effort="medium"] .ag-pm-star-fill::after {
+  background-size: 200% 100%;
+  animation: agStarTwinkleB 3.4s ease-in-out infinite, agStarFlow 4.8s linear infinite !important;
+}
+
+[data-effort="high"] .ag-pm-star-fill::before {
+  background-size: 200% 100%;
+  animation: agStarTwinkleA 1.2s ease-in-out infinite, agStarFlow 1.4s linear infinite !important;
+}
+[data-effort="high"] .ag-pm-star-fill::after {
+  background-size: 200% 100%;
+  animation: agStarTwinkleB 1.5s ease-in-out infinite, agStarFlow 1.7s linear infinite !important;
+}
+
 .ag-pm-star-track.dragging .ag-pm-star-fill,
 .ag-pm-star-track.dragging .ag-pm-star-thumb {
   transition: none !important;
@@ -1489,6 +1572,9 @@ html[data-ag-cs-style][data-ag-cs-sidebar="on"] .agy-sidebar-row[data-selected="
 
 /* --- 8. Edge-Snapping Floating Prism Pill --- */
 #ag-prism-m-fab {
+  display: none !important;
+  pointer-events: none !important;
+  opacity: 0 !important;
   position: fixed;
   z-index: 2147483000;
   width: 44px;
@@ -1502,10 +1588,19 @@ html[data-ag-cs-style][data-ag-cs-sidebar="on"] .agy-sidebar-row[data-selected="
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.16);
   color: #F2F4F8;
   cursor: pointer;
-  user-select: none;
-  touch-action: none;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  -webkit-touch-callout: none !important;
+  touch-action: none !important;
   transition: opacity 0.25s ease, transform 0.22s cubic-bezier(0.34, 1.4, 0.64, 1), left 0.26s cubic-bezier(0.22, 1, 0.36, 1);
   opacity: 0.92;
+}
+
+#ag-prism-m-fab * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  -webkit-touch-callout: none !important;
+  pointer-events: none;
 }
 
 html[data-ag-cs-theme="light"] #ag-prism-m-fab {
@@ -1623,12 +1718,12 @@ html[data-ag-cs-theme="light"] #ag-prism-m-fab {
   flex-direction: column;
   border-top-left-radius: 24px;
   border-top-right-radius: 24px;
-  background: rgba(12, 14, 22, 0.80);
-  backdrop-filter: blur(26px) saturate(165%);
-  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  background: rgba(16, 18, 28, 0.56);
+  backdrop-filter: blur(22px) saturate(155%);
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
   color: var(--foreground, #F2F2F5);
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 -14px 44px rgba(0, 0, 0, 0.58);
+  border-top: 1px solid rgba(255, 255, 255, 0.20);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 -14px 44px rgba(0, 0, 0, 0.45);
   transform: translateY(104%);
   transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
   padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -1983,22 +2078,135 @@ html[data-ag-cs-theme="light"] #ag-prism-m-sheet {
 }
 
 /* --- 10. Mini Pixel Cat Companion (Right-Bottom Safe Slot at 136px, Far Below 230px/268px Scroll Arrows) --- */
+@keyframes agCatIdle {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50%      { transform: translateY(-6px) rotate(3deg); }
+}
+
+@keyframes agCatSwing {
+  0%, 100% { transform: scale(1.08) rotate(-5deg); }
+  50%      { transform: scale(1.08) rotate(5deg); }
+}
+
+@keyframes agCatBounce {
+  0%   { transform: translateY(0) scale(1, 1); }
+  25%  { transform: translateY(-16px) scale(0.90, 1.12); }
+  50%  { transform: translateY(0) scale(1.10, 0.88); }
+  75%  { transform: translateY(-6px) scale(0.96, 1.04); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+
 #ag-prism-m-cat {
   position: fixed;
-  right: 12px;
+  right: 8px;
   bottom: calc(136px + env(safe-area-inset-bottom, 0px));
-  z-index: 2147482900;
-  width: 32px;
-  height: 32px;
+  z-index: 2147483000;
+  width: 54px;
+  height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  cursor: grab;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  -webkit-touch-callout: none !important;
+  touch-action: none !important;
+  opacity: 0.98;
+  transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1), height 0.24s cubic-bezier(0.22, 1, 0.36, 1), left 0.24s cubic-bezier(0.22, 1, 0.36, 1), right 0.24s cubic-bezier(0.22, 1, 0.36, 1), top 0.2s ease, opacity 0.22s ease, background 0.24s ease, border-color 0.24s ease;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.45));
+}
+
+@keyframes agPawBreath {
+  0%, 100% { opacity: 0.72; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.38), 0 0 8px rgba(124, 131, 253, 0.28); }
+  50%      { opacity: 0.94; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.42), 0 0 14px rgba(179, 136, 255, 0.52); }
+}
+
+.ag-cat-paw {
   display: none;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
-  user-select: none;
-  touch-action: none;
-  opacity: 0.86;
-  transition: opacity 0.22s ease, transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.38));
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 4px rgba(168, 85, 247, 0.55));
+}
+
+#ag-prism-m-cat.idle-orb {
+  width: 35px;
+  height: 35px;
+  padding: 0;
+  background: rgba(20, 18, 38, 0.62);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(179, 136, 255, 0.38);
+  overflow: hidden;
+  animation: agPawBreath 3.2s ease-in-out infinite;
+}
+
+#ag-prism-m-cat.idle-orb .ag-cat-img {
+  display: none !important;
+}
+
+#ag-prism-m-cat.idle-orb .ag-cat-paw {
+  display: flex !important;
+}
+
+#ag-prism-m-cat.idle-orb .ag-cat-bubble {
+  opacity: 0 !important;
+}
+
+#ag-prism-m-cat .ag-cat-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  -webkit-touch-callout: none !important;
+  transform-origin: center bottom;
+  will-change: transform;
+  animation: agCatIdle 3.4s ease-in-out infinite !important;
+}
+
+#ag-prism-m-cat.dragging {
+  transition: none !important;
+  filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.52));
+  cursor: grabbing;
+}
+
+#ag-prism-m-cat.dragging .ag-cat-img {
+  animation: agCatSwing 0.55s ease-in-out infinite !important;
+}
+
+#ag-prism-m-cat.hop .ag-cat-img {
+  animation: agCatBounce 0.48s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+}
+
+.ag-cat-bubble {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%) scale(0.8);
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(18, 18, 30, 0.84);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.ag-cat-bubble.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(-4px) scale(1);
 }
 
 #ag-prism-m-cat.visible {
@@ -2088,4 +2296,111 @@ html[data-ag-cs-theme="light"] #ag-prism-m-sheet {
 #ag-prism-m-toast.show {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
+}
+
+/* --- 13. Liquid Glass Composer Card (Pure CSS Crystal Bevel) --- */
+html[data-ag-cs-style][data-ag-cs-composer="on"] .surface-composer-card,
+html[data-ag-cs-style] .surface-composer-card {
+  position: relative !important;
+  border-radius: 20px !important;
+  overflow: hidden !important;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.06) 0%,
+    rgba(160, 150, 255, 0.03) 50%,
+    rgba(255, 255, 255, 0.04) 100%
+  ) !important;
+  backdrop-filter: blur(5px) saturate(118%) !important;
+  -webkit-backdrop-filter: blur(5px) saturate(118%) !important;
+  outline: none !important;
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.62),
+    inset 1.5px 0 2px rgba(255, 255, 255, 0.32),
+    inset 0 4px 10px rgba(255, 255, 255, 0.12),
+    inset 0 -5px 12px rgba(135, 120, 255, 0.16),
+    inset 0 -1.5px 1.5px rgba(255, 255, 255, 0.22),
+    0 10px 28px rgba(0, 0, 0, 0.38),
+    0 1px 0 rgba(255, 255, 255, 0.18);
+  isolation: isolate !important;
+  transform: translateZ(0) !important;
+  will-change: backdrop-filter !important;
+}
+
+/* Clear any opaque/dark background on direct children (div / form) so crystal glass shows through */
+html[data-ag-cs-style] .surface-composer-card > div,
+html[data-ag-cs-style] .surface-composer-card > form,
+html[data-ag-cs-style] .surface-composer-card > div > form,
+html[data-ag-cs-style] .surface-composer-card form {
+  position: relative !important;
+  z-index: 1 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* Keep input text, placeholders, and bottom toolbar labels/icons crisp on ultra-clear glass */
+html[data-ag-cs-style] .surface-composer-card :is(textarea, [contenteditable="true"], .agy-textarea, button, span) {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+html[data-ag-cs-style] .surface-composer-card :is(textarea, .agy-textarea)::placeholder {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+/* Soft top-dome convex glass specular highlight (above children, below prism rim, non-blocking) */
+html body .surface-composer-card::after {
+  content: "" !important;
+  display: block !important;
+  position: absolute !important;
+  inset: 0 !important;
+  border-radius: inherit !important;
+  pointer-events: none !important;
+  z-index: 2 !important;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(255, 255, 255, 0.08) 24%,
+    transparent 52%
+  ) !important;
+  box-shadow: none !important;
+}
+
+/* Keep idle-state crystal rim clean without touching :focus-within or [data-ag-generating="1"] 4-color prism flow */
+html[data-ag-cs-style][data-ag-cs-composer="on"] .surface-composer-card:not(:focus-within):not([data-ag-generating="1"])::before {
+  opacity: 0.86;
+}
+
+/* High-specificity idle-state Liquid Glass bevel shadow (!important, strictly isolated from :focus-within) */
+html[data-ag-cs-style][data-ag-cs-composer="on"] body .surface-composer-card:not(:focus-within) {
+  backdrop-filter: blur(5px) saturate(118%) !important;
+  -webkit-backdrop-filter: blur(5px) saturate(118%) !important;
+  box-shadow:
+    inset 0 2px 1.5px rgba(255, 255, 255, 0.72),
+    inset 1.5px 0 2px rgba(255, 255, 255, 0.34),
+    inset 0 5px 12px rgba(255, 255, 255, 0.16),
+    inset 0 -5px 14px rgba(135, 120, 255, 0.22),
+    inset 0 -1.5px 1.5px rgba(255, 255, 255, 0.26),
+    0 10px 28px rgba(0, 0, 0, 0.4) !important;
+}
+
+/* Focus-state: preserve outer 4-color prism flow (::before) while adding subtle inner Liquid Glass thickness */
+html[data-ag-cs-style][data-ag-cs-composer="on"] body .surface-composer-card:focus-within {
+  backdrop-filter: blur(5px) saturate(118%) !important;
+  -webkit-backdrop-filter: blur(5px) saturate(118%) !important;
+  box-shadow:
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.42),
+    inset 0 -1.5px 2px rgba(155, 140, 255, 0.22),
+    0 14px 36px -8px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 34%, rgba(0, 0, 0, 0.58)) !important;
+}
+
+html[data-ag-cs-style][data-ag-cs-composer="on"] body .surface-composer-card:focus-within::after {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(255, 255, 255, 0.05) 28%,
+    transparent 56%
+  ) !important;
+  pointer-events: none !important;
+  z-index: 2 !important;
 }
