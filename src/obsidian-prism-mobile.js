@@ -916,9 +916,20 @@
         }
       }
     }
-    ['ag-prism-m-fab', 'ag-prism-m-cat', 'ag-prism-m-slashbar', 'ag-prism-m-effort-bar'].forEach(function (id) {
+    var composerCard = document.querySelector('.surface-composer-card, .surface-composer');
+    var hasVisibleComposer = false;
+    if (composerCard) {
+      var cRect = composerCard.getBoundingClientRect();
+      var cStyle = window.getComputedStyle(composerCard);
+      hasVisibleComposer = cRect.width > 0 && cRect.height > 0 && cStyle.display !== 'none' && cStyle.visibility !== 'hidden';
+    }
+    ['ag-prism-m-fab', 'ag-prism-m-slashbar'].forEach(function (id) {
       var el = document.getElementById(id);
       if (el) el.classList.toggle('ag-overlay-hidden', hasOverlay);
+    });
+    ['ag-prism-m-cat', 'ag-prism-m-effort-bar'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.classList.toggle('ag-overlay-hidden', hasOverlay || !hasVisibleComposer);
     });
   }
 
@@ -2789,7 +2800,13 @@
           ? t('hotModeLocal')
           : (hInfo.mode === 'cloud' ? t('hotModeCloud') : t('hotModeBuiltin'));
         if (hInfo.updatedAt) {
-          modeTxt += ' · ' + String(hInfo.updatedAt).slice(0, 16).replace('T', ' ');
+          var _dt = new Date(hInfo.updatedAt);
+          if (!isNaN(_dt.getTime())) {
+            var _p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+            modeTxt += ' · ' + _dt.getFullYear() + '-' + _p2(_dt.getMonth() + 1) + '-' + _p2(_dt.getDate()) + ' ' + _p2(_dt.getHours()) + ':' + _p2(_dt.getMinutes());
+          } else {
+            modeTxt += ' · ' + String(hInfo.updatedAt).slice(0, 16).replace('T', ' ');
+          }
         }
         var hotStatusEl = el('div', 'ag-pm-status', modeTxt);
         secHot.appendChild(hotStatusEl);
