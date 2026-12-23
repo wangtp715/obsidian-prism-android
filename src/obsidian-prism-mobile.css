@@ -2404,3 +2404,165 @@ html[data-ag-cs-style][data-ag-cs-composer="on"] body .surface-composer-card:foc
   pointer-events: none !important;
   z-index: 2 !important;
 }
+
+/* === Unified Thick Crystal Liquid Glass: Effort Slider, Conversation/Menu Pills, Idle Cat Paw === */
+/* 1. Effort Slider Capsule & Lightning Thumb */
+html[data-ag-cs-style] body #ag-prism-m-effort-bar {
+  background: rgba(14, 13, 28, 0.24) !important;
+  backdrop-filter: blur(5px) saturate(118%) !important;
+  -webkit-backdrop-filter: blur(5px) saturate(118%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  box-shadow:
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.62),
+    inset 1px 0 1.5px rgba(255, 255, 255, 0.28),
+    inset 0 4px 10px rgba(255, 255, 255, 0.14),
+    inset 0 -1.5px 2px rgba(145, 130, 255, 0.24),
+    0 6px 18px rgba(0, 0, 0, 0.36) !important;
+}
+
+html[data-ag-cs-style] body #ag-prism-m-effort-bar .ag-pm-star-thumb {
+  box-shadow:
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.55),
+    inset 0 -1px 2px rgba(124, 58, 237, 0.35),
+    0 2px 8px rgba(139, 92, 246, 0.55) !important;
+}
+
+/* 2. Conversation List Pills & Sidebar Menu Items (Restrained Crystal Glass) */
+html[data-ag-cs-style][data-ag-prism-wp="1"] body :is([data-testid="conversation-row-history"], .agy-sidebar-row) {
+  background: rgba(14, 14, 26, 0.22) !important;
+  backdrop-filter: blur(5px) saturate(118%) !important;
+  -webkit-backdrop-filter: blur(5px) saturate(118%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  box-shadow:
+    inset 0 1.2px 1.2px rgba(255, 255, 255, 0.42),
+    inset 0 3px 8px rgba(255, 255, 255, 0.08),
+    inset 0 -1.2px 2px rgba(145, 130, 255, 0.18),
+    0 4px 14px rgba(0, 0, 0, 0.28) !important;
+}
+
+/* 3. Idle Cat Paw Crystal Gummy Badge */
+html[data-ag-cs-style] body #ag-prism-m-cat.idle-orb {
+  background: rgba(24, 20, 48, 0.34) !important;
+  backdrop-filter: blur(6px) saturate(125%) !important;
+  -webkit-backdrop-filter: blur(6px) saturate(125%) !important;
+  border: 1px solid rgba(216, 196, 255, 0.44) !important;
+  box-shadow:
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.65),
+    inset 0 -1.5px 2px rgba(168, 85, 247, 0.32),
+    0 4px 12px rgba(0, 0, 0, 0.36),
+    0 0 12px rgba(168, 85, 247, 0.42) !important;
+}
+
+/* === Unified Crystal Liquid Glass: JS-Tagged Top Icons, "Show More" & "空闲" Mini Pills, List Action Icons === */
+html[data-ag-cs-style] body :is(
+  .ag-prism-top-icon-btn,
+  .ag-prism-top-icon-btn:hover,
+  .ag-prism-top-icon-btn:focus,
+  .ag-prism-top-icon-btn:focus-visible,
+  .ag-prism-top-icon-btn:active,
+  .ag-prism-top-icon-btn[aria-expanded="true"],
+  .ag-prism-top-icon-btn[aria-pressed="true"],
+  .ag-prism-top-icon-btn[data-state="open"]
+) {
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
+  min-height: 34px !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  border-radius: 50% !important;
+  background: rgba(16, 15, 30, 0.24) !important;
+  backdrop-filter: blur(5px) saturate(118%) !important;
+  -webkit-backdrop-filter: blur(5px) saturate(118%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.20) !important;
+  box-shadow:
+    inset 0 1.2px 1.2px rgba(255, 255, 255, 0.54),
+    inset 0 -1px 1.5px rgba(145, 130, 255, 0.24),
+    0 3px 10px rgba(0, 0, 0, 0.28) !important;
+}
+
+/* Always-visible, high-contrast mobile message footer ("just now" + copy/undo icons) — pure CSS + JS tag */
+html[data-ag-cs-style] body :is(
+  .ag-prism-msg-footer,
+  [data-testid="agent-response"] [class*="group-hover:opacity-100"],
+  [data-testid="user-message"] [class*="group-hover:opacity-100"],
+  [data-testid="agent-response"] .opacity-0:has(button),
+  [data-testid="user-message"] .opacity-0:has(button)
+) {
+  opacity: 0.92 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+  transform: none !important;
+  transition: none !important;
+  background: rgba(14, 14, 26, 0.24) !important;
+  border-radius: 999px !important;
+  padding: 2px 8px !important;
+  width: fit-content !important;
+  color: rgba(255, 255, 255, 0.88) !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55) !important;
+}
+
+html[data-ag-cs-style] body :is(
+  .ag-prism-msg-footer,
+  [data-testid="agent-response"] [class*="group-hover:opacity-100"],
+  [data-testid="user-message"] [class*="group-hover:opacity-100"]
+) :is(button, span, time, div) {
+  opacity: 1 !important;
+  visibility: visible !important;
+  color: rgba(255, 255, 255, 0.88) !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55) !important;
+}
+
+html[data-ag-cs-style] body :is(
+  .ag-prism-msg-footer,
+  [data-testid="agent-response"] [class*="group-hover:opacity-100"],
+  [data-testid="user-message"] [class*="group-hover:opacity-100"]
+) svg {
+  opacity: 0.94 !important;
+  color: rgba(255, 255, 255, 0.88) !important;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55)) !important;
+}
+
+html[data-ag-cs-style] body .ag-prism-top-icon-btn svg {
+  width: 18px !important;
+  height: 18px !important;
+}
+
+html[data-ag-cs-style] body .ag-prism-show-more-pill,
+html[data-ag-cs-style] body .ag-prism-idle-pill {
+  border-radius: 999px !important;
+  padding-left: 10px !important;
+  padding-right: 10px !important;
+  background: rgba(16, 15, 30, 0.22) !important;
+  backdrop-filter: blur(5px) saturate(118%) !important;
+  -webkit-backdrop-filter: blur(5px) saturate(118%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  color: rgba(255, 255, 255, 0.94) !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45) !important;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.45),
+    inset 0 -1px 1.5px rgba(145, 130, 255, 0.20),
+    0 2px 8px rgba(0, 0, 0, 0.24) !important;
+}
+
+html[data-ag-cs-style] body .ag-prism-show-more-pill {
+  width: fit-content !important;
+  max-width: fit-content !important;
+  min-width: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 4px 14px !important;
+  margin: 8px auto 0 !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+}
+
+html[data-ag-cs-style] body .ag-prism-list-icon-btn,
+html[data-ag-cs-style] body .ag-prism-list-icon-btn svg,
+html[data-ag-cs-style] body .ag-prism-top-icon-btn svg {
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55)) !important;
+}
